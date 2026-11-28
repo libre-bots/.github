@@ -16,10 +16,3 @@ Each bot is also meant to be read. If you are learning hikari, every bot here is
 | <img src="https://raw.githubusercontent.com/libre-bots/.github/main/logos/giveaways.svg" alt="" width="40"> | **LibreGiveaways** | Timed giveaways with randomly drawn winners. | Planned |
 
 The project is just getting started. A bot moves from Planned to Available once you can add it to your server.
-
-## How the bots are built
-
-- **One bot, one job.** Add only the ones you need.
-- **Open source.** You can read what a bot does before you add it.
-- **Hosted or self-hosted.** Use the official bot, or run it on your own machine.
-- **Named after what they do.** Libre plus the function, nothing to look up.
