@@ -4,7 +4,7 @@ The logos and the banner of Libre Bots.
 
 ## Layout
 
-One folder per bot, plus `org/` for the project itself.
+One folder per bot, plus `org/` for the project itself and `shared/` for what every project file uses.
 
 | Folder | Used for |
 |---|---|
@@ -13,6 +13,7 @@ One folder per bot, plus `org/` for the project itself.
 | `tickets/` | LibreTickets |
 | `moderation/` | LibreModeration |
 | `giveaways/` | LibreGiveaways |
+| `shared/` | The palette, as a swatch library |
 
 ## Files
 
@@ -21,6 +22,7 @@ One folder per bot, plus `org/` for the project itself.
 | `logo.svg` | The logo on a 1024 × 1024 canvas. |
 | `logo.png` | The same logo at 1024 × 1024 pixels. |
 | `banner.svg` | The banner, 1280 × 320. Only `org/` has one. |
+| `source/` | The VectorCraft project that `logo.svg` and `logo.png` are exported from. Only `org/` has one so far. |
 
 ## Colours
 
@@ -34,6 +36,8 @@ One folder per bot, plus `org/` for the project itself.
 | `#ED93B1` | Giveaways |
 | `#AFA9EC` | Not assigned yet |
 
+`shared/palette.vcswatches` holds these colours as named swatches.
+
 ## Logo rules
 
 - A bot's logo is the shape of what the bot does, such as a star, a ticket, a shield or a gift.
@@ -45,3 +49,18 @@ One folder per bot, plus `org/` for the project itself.
 
 The project mark stands left of the wordmark. The wordmark is drawn as strokes as wide as an eye, not set in a font.
 The line under it has five dashes: one in each bot colour and one in the colour that is not assigned yet.
+
+## Changing a logo
+
+A logo with a `source/` folder is drawn in [VectorCraft](https://getartcraft.com/apps/vectorcraft). Change the
+project file there, then export both files again from the root of the repository with `vectorcraft-cli`, which is
+installed separately from the app:
+
+```sh
+vectorcraft-cli convert brand/org/source/org.vectorcraft brand/org/logo.svg
+vectorcraft-cli convert brand/org/source/org.vectorcraft brand/org/logo.png --scale 1
+```
+
+`logo.svg` and `logo.png` are never edited by hand. With the same version of the tool, the same project file gives
+the same two files, so an export can be checked against its project. The project file names the version it was saved
+with in its `generator` field.
