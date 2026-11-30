@@ -100,6 +100,12 @@ reviews:
         The Renovate preset every repository reads from main, so a change applies everywhere at once. Automerge
         stays limited to the organization's own packages, images and shared workflows; flag rules that would merge
         third-party updates without a person.
+    - path: "brand/**"
+      instructions: >-
+        Brand files, one folder per bot plus org for the project. Finished files sit at the top of a folder and are
+        named after what they are (logo.svg, logo.png, banner.svg). SVG files carry no editor or generator metadata
+        and use only the colours listed in brand/README.md. A moved or renamed file comes with the matching URL
+        change in profile/README.md.
 
 chat:
   art: false

@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/libre-bots/.github/main/banner.svg" alt="Libre Bots" width="100%">
+<img src="https://raw.githubusercontent.com/libre-bots/.github/main/brand/org/banner.svg" alt="Libre Bots" width="100%">
 
 Open-source Discord bots, built with [hikari](https://github.com/hikari-py/hikari).
 
@@ -10,9 +10,9 @@ Each bot is also meant to be read. If you are learning hikari, every bot here is
 
 | | Bot | What it does | Status |
 |---|---|---|---|
-| <img src="https://raw.githubusercontent.com/libre-bots/.github/main/logos/starboard.svg" alt="" width="40"> | **LibreStarboard** | Collects messages that get enough star reactions in one channel. | Planned |
-| <img src="https://raw.githubusercontent.com/libre-bots/.github/main/logos/tickets.svg" alt="" width="40"> | **LibreTickets** | Private support tickets, opened with one click. | Planned |
-| <img src="https://raw.githubusercontent.com/libre-bots/.github/main/logos/moderation.svg" alt="" width="40"> | **LibreModeration** | Warnings, timeouts, bans and a log of every action. | Planned |
-| <img src="https://raw.githubusercontent.com/libre-bots/.github/main/logos/giveaways.svg" alt="" width="40"> | **LibreGiveaways** | Timed giveaways with randomly drawn winners. | Planned |
+| <img src="https://raw.githubusercontent.com/libre-bots/.github/main/brand/starboard/logo.svg" alt="" width="40"> | **LibreStarboard** | Collects messages that get enough star reactions in one channel. | Planned |
+| <img src="https://raw.githubusercontent.com/libre-bots/.github/main/brand/tickets/logo.svg" alt="" width="40"> | **LibreTickets** | Private support tickets, opened with one click. | Planned |
+| <img src="https://raw.githubusercontent.com/libre-bots/.github/main/brand/moderation/logo.svg" alt="" width="40"> | **LibreModeration** | Warnings, timeouts, bans and a log of every action. | Planned |
+| <img src="https://raw.githubusercontent.com/libre-bots/.github/main/brand/giveaways/logo.svg" alt="" width="40"> | **LibreGiveaways** | Timed giveaways with randomly drawn winners. | Planned |
 
 The project is just getting started. A bot moves from Planned to Available once you can add it to your server.
