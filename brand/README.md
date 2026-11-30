@@ -22,7 +22,7 @@ One folder per bot, plus `org/` for the project itself and `shared/` for what ev
 | `logo.svg` | The logo on a 1024 × 1024 canvas. |
 | `logo.png` | The same logo at 1024 × 1024 pixels. |
 | `banner.svg` | The banner, 1280 × 320. Only `org/` has one. |
-| `source/` | The VectorCraft project that `logo.svg` and `logo.png` are exported from. Only `org/` has one so far. |
+| `source/` | The VectorCraft project that `logo.svg` and `logo.png` are exported from. |
 
 ## Colours
 
@@ -42,6 +42,8 @@ One folder per bot, plus `org/` for the project itself and `shared/` for what ev
 
 - A bot's logo is the shape of what the bot does, such as a star, a ticket, a shield or a gift.
 - Every logo has two vertical pill-shaped eyes in the background colour. It has no mouth and no text.
+- On the 1024 × 1024 canvas an eye is 64 wide and 149 high with fully rounded ends. The eyes are 85 apart, one on
+  each side of the vertical centre line.
 - The project mark is a robot head with an antenna. No bot logo has an antenna.
 - The background fills the whole canvas.
 
@@ -52,14 +54,16 @@ The line under it has five dashes: one in each bot colour and one in the colour 
 
 ## Changing a logo
 
-A logo with a `source/` folder is drawn in [VectorCraft](https://getartcraft.com/apps/vectorcraft). Change the
+Every logo is drawn in [VectorCraft](https://getartcraft.com/apps/vectorcraft). Change the
 project file there, then export both files again from the root of the repository with `vectorcraft-cli`, which is
-installed separately from the app:
+installed separately from the app. For the project mark:
 
 ```sh
 vectorcraft-cli convert brand/org/source/org.vectorcraft brand/org/logo.svg
 vectorcraft-cli convert brand/org/source/org.vectorcraft brand/org/logo.png --scale 1
 ```
+
+The other logos work the same way, with their folder's name in place of `org`.
 
 `logo.svg` and `logo.png` are never edited by hand. With the same version of the tool, the same project file gives
 the same two files, so an export can be checked against its project. The project file names the version it was saved
