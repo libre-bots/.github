@@ -22,7 +22,7 @@ One folder per bot, plus `org/` for the project itself and `shared/` for what ev
 | `logo.svg` | The logo on a 1024 × 1024 canvas. |
 | `logo.png` | The same logo at 1024 × 1024 pixels. |
 | `banner.svg` | The banner, 1280 × 320. Only `org/` has one. |
-| `source/` | The VectorCraft project that `logo.svg` and `logo.png` are exported from. |
+| `source/` | The VectorCraft projects that `logo.svg`, `logo.png` and `banner.svg` are exported from. |
 
 ## Colours
 
@@ -63,8 +63,12 @@ vectorcraft-cli convert brand/org/source/org.vectorcraft brand/org/logo.svg
 vectorcraft-cli convert brand/org/source/org.vectorcraft brand/org/logo.png --scale 1
 ```
 
-The other logos work the same way, with their folder's name in place of `org`.
+The other logos work the same way, with their folder's name in place of `org`. The banner has its own project:
 
-`logo.svg` and `logo.png` are never edited by hand. With the same version of the tool, the same project file gives
-the same two files, so an export can be checked against its project. The project file names the version it was saved
+```sh
+vectorcraft-cli convert brand/org/source/banner.vectorcraft brand/org/banner.svg
+```
+
+The exported files are never edited by hand. With the same version of the tool, the same project file gives
+the same files, so an export can be checked against its project. The project file names the version it was saved
 with in its `generator` field.
