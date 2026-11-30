@@ -13,7 +13,6 @@ One folder per bot, plus `org/` for the project itself.
 | `tickets/` | LibreTickets |
 | `moderation/` | LibreModeration |
 | `giveaways/` | LibreGiveaways |
-| `reminders/` | A reminder bot. The logo exists, the bot does not yet. |
 
 ## Files
 
@@ -33,7 +32,7 @@ One folder per bot, plus `org/` for the project itself.
 | `#5DCAA5` | Tickets |
 | `#F0997B` | Moderation |
 | `#ED93B1` | Giveaways |
-| `#AFA9EC` | Reminders |
+| `#AFA9EC` | Not assigned yet |
 
 ## Logo rules
 
@@ -45,4 +44,4 @@ One folder per bot, plus `org/` for the project itself.
 ## Banner
 
 The project mark stands left of the wordmark. The wordmark is drawn as strokes as wide as an eye, not set in a font.
-The line under it has one dash in each bot colour.
+The line under it has five dashes: one in each bot colour and one in the colour that is not assigned yet.
