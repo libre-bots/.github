@@ -6,9 +6,11 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import struct
 import sys
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -43,14 +45,21 @@ GAIN = 0.09
 def pack(frames: Sequence[Image.Image], fps: float = 25.0, keep: Sequence[tuple[int, int, int]] = ()) -> bytes:
     """Return an animated GIF of `frames` that plays at `fps` and loops forever, with the colours in `keep` exact.
 
-    Raises ValueError for frames that differ in size or are not fully opaque, and for a colour in `keep` that is not
-    three integers from 0 to 255.
+    Raises ValueError for frames that differ in size or are not fully opaque, for a colour in `keep` that is not
+    three integers from 0 to 255, and for a frame rate a GIF cannot store.
     """
     keep = _colours_to_keep(keep)
     if not frames:
         raise ValueError("no frames")
-    if fps <= 0:
-        raise ValueError(f"fps must be positive: {fps}")
+    delays: list[int] = []
+    # outside these bounds no delay fits anyway, and nan, inf or a tiny rate would break the division
+    if 0.0015 < fps <= 100:
+        delays = [round((n + 1) * 100 / fps) - round(n * 100 / fps) for n in range(len(frames))]
+    if not delays or not all(1 <= delay <= 65535 for delay in delays):
+        raise ValueError(
+            f"a GIF plays from 0.0016 to 100 frames a second, not {fps}: "
+            "it stores each frame's time in whole hundredths of a second, from 1 to 65535"
+        )
     if len({frame.size for frame in frames}) > 1:
         raise ValueError("frames differ in size")
     for number, frame in enumerate(frames):
@@ -80,7 +89,6 @@ def pack(frames: Sequence[Image.Image], fps: float = 25.0, keep: Sequence[tuple[
     flat = table[:, 0] == table[:, -1]
 
     threshold = np.tile(BAYER, (height // 8 + 1, width // 8 + 1))[:height, :width]
-    delays = [round((n + 1) * 100 / fps) - round(n * 100 / fps) for n in range(count)]
     out = bytearray(b"GIF89a")
     out += struct.pack("<HHBBB", width, height, 0xF7, 0, 0)
     out += np.pad(palette, ((0, 256 - len(palette)), (0, 0))).tobytes()
@@ -294,12 +302,18 @@ def main() -> int:
                 )
             frames.append(frame)
         data = pack(frames, args.fps, args.keep)
-        partial = args.output.with_name(args.output.name + ".part")
+        descriptor, name = tempfile.mkstemp(prefix=f".{args.output.name}.", suffix=".part", dir=args.output.parent)
+        staging = Path(name)
         try:
-            partial.write_bytes(data)
-            partial.replace(args.output)
+            with os.fdopen(descriptor, "wb") as file:
+                file.write(data)
+            # mkstemp makes the file private; the GIF gets the mode any newly written file would get
+            umask = os.umask(0)
+            os.umask(umask)
+            staging.chmod(0o666 & ~umask)
+            staging.replace(args.output)
         finally:
-            partial.unlink(missing_ok=True)
+            staging.unlink(missing_ok=True)
     except (ValueError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

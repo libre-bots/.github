@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import math
 import os
 import re
 import resource
@@ -8,6 +9,7 @@ import signal
 import struct
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from pack_gif import choose_palette, dither_table, lzw, pack
 
 SCRIPT = Path(__file__).parent / "pack_gif.py"
+TIMEOUT = 60
 BODY = (241, 239, 232)
 EYE = (44, 44, 42)
 WIDTH, HEIGHT, FRAMES = 96, 64, 12
@@ -67,7 +70,10 @@ def test_frame_count_timing_and_loop() -> None:
     assert Image.open(io.BytesIO(data)).info["loop"] == 0
 
 
-@pytest.mark.parametrize(("fps", "delays"), [(25, [4] * 6), (30, [3, 4, 3, 3, 4, 3]), (12.5, [8] * 6)])
+@pytest.mark.parametrize(
+    ("fps", "delays"),
+    [(25, [4] * 6), (30, [3, 4, 3, 3, 4, 3]), (12.5, [8] * 6), (50, [2] * 6), (100, [1] * 6)],
+)
 def test_delays_follow_the_frame_rate(fps: float, delays: list[int]) -> None:
     headers = _frame_headers(pack(_animation()[:6], fps))
     assert [delay for _, delay, _ in headers] == delays
@@ -138,16 +144,12 @@ def test_cli_writes_a_gif(tmp_path: Path) -> None:
     for index, frame in enumerate(_animation()[:4]):
         frame.save(tmp_path / f"f_{index:05d}.png")
     out = tmp_path / "out.gif"
-    subprocess.run(
-        [sys.executable, str(SCRIPT), str(tmp_path), str(out), "--fps", "25"], check=True, capture_output=True
-    )
+    _run_pack_gif(tmp_path, out, "--fps", "25", check=True)
     assert len(_durations(out.read_bytes())) == 4
 
 
 def test_cli_fails_without_frames(tmp_path: Path) -> None:
-    result = subprocess.run(
-        [sys.executable, str(SCRIPT), str(tmp_path), str(tmp_path / "out.gif")], capture_output=True, text=True
-    )
+    result = _run_pack_gif(tmp_path, tmp_path / "out.gif")
     assert result.returncode == 1
     assert "no PNG frames" in result.stderr
 
@@ -166,9 +168,7 @@ def test_cli_keeps_the_named_colours(tmp_path: Path) -> None:
     for index, frame in enumerate(frames):
         frame.save(tmp_path / f"f_{index:05d}.png")
     out = tmp_path / "out.gif"
-    subprocess.run(
-        [sys.executable, str(SCRIPT), str(tmp_path), str(out), "--keep", "#2c2c2a"], check=True, capture_output=True
-    )
+    _run_pack_gif(tmp_path, out, "--keep", "#2c2c2a", check=True)
     assert out.read_bytes() == pack(frames, keep=[(44, 44, 42)])
 
 
@@ -176,9 +176,7 @@ def test_cli_keeps_the_named_colours(tmp_path: Path) -> None:
 def test_cli_rejects_a_colour_that_is_not_hex(tmp_path: Path, colour: str) -> None:
     _animation()[0].save(tmp_path / "f_00000.png")
     out = tmp_path / "out.gif"
-    result = subprocess.run(
-        [sys.executable, str(SCRIPT), str(tmp_path), str(out), "--keep", colour], capture_output=True, text=True
-    )
+    result = _run_pack_gif(tmp_path, out, "--keep", colour)
     assert result.returncode == 2
     assert "not a colour" in result.stderr
     assert not out.exists()
@@ -190,7 +188,7 @@ def test_cli_fails_when_frames_differ_in_size(tmp_path: Path) -> None:
     for index, frame in enumerate(frames):
         frame.save(tmp_path / f"f_{index:05d}.png")
     out = tmp_path / "out.gif"
-    result = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path), str(out)], capture_output=True, text=True)
+    result = _run_pack_gif(tmp_path, out)
     assert result.returncode != 0
     assert "f_00002.png" in result.stderr
     assert not out.exists()
@@ -201,10 +199,9 @@ def test_cli_keeps_an_existing_output_when_writing_fails(tmp_path: Path) -> None
         frame.save(tmp_path / f"f_{index:05d}.png")
     out = tmp_path / "out.gif"
     out.write_bytes(b"GIF89a, an earlier export")
-    result = subprocess.run(
-        [sys.executable, str(SCRIPT), str(tmp_path), str(out)],
-        capture_output=True,
-        text=True,
+    result = _run_pack_gif(
+        tmp_path,
+        out,
         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
         preexec_fn=_limit_file_size,
     )
@@ -232,7 +229,7 @@ def test_cli_refuses_a_frame_that_is_not_opaque(tmp_path: Path) -> None:
     for index, frame in enumerate(frames):
         frame.save(tmp_path / f"f_{index:05d}.png")
     out = tmp_path / "out.gif"
-    result = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path), str(out)], capture_output=True, text=True)
+    result = _run_pack_gif(tmp_path, out)
     assert result.returncode != 0
     assert "f_00001.png" in result.stderr
     assert not out.exists()
@@ -241,6 +238,43 @@ def test_cli_refuses_a_frame_that_is_not_opaque(tmp_path: Path) -> None:
 def test_opaque_frames_with_an_alpha_channel_are_fine() -> None:
     frames = _animation()[:3]
     assert pack([frame.convert("RGBA") for frame in frames]) == pack(frames)
+
+
+@pytest.mark.parametrize("failing", [False, True])
+def test_cli_leaves_a_file_named_like_a_staging_file_alone(tmp_path: Path, failing: bool) -> None:
+    for index, frame in enumerate(_animation()[:4]):
+        frame.save(tmp_path / f"f_{index:05d}.png")
+    out = tmp_path / "out.gif"
+    unrelated = tmp_path / "out.gif.part"
+    unrelated.write_bytes(b"someone else's file")
+    result = _run_pack_gif(
+        tmp_path,
+        out,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        preexec_fn=_limit_file_size if failing else None,
+    )
+    assert (result.returncode != 0) == failing
+    assert unrelated.read_bytes() == b"someone else's file"
+    left = sorted(path.name for path in tmp_path.iterdir() if not path.name.startswith("f_"))
+    assert left == (["out.gif.part"] if failing else ["out.gif", "out.gif.part"])
+
+
+@pytest.mark.parametrize("fps", [150.0, 0.0001, math.inf, math.nan, 0.0, -25.0])
+def test_pack_refuses_a_frame_rate_a_gif_cannot_store(fps: float) -> None:
+    with pytest.raises(ValueError, match="from 0.0016 to 100 frames a second"):
+        pack(_animation()[:6], fps)
+
+
+@pytest.mark.parametrize("fps", ["0.0001", "inf", "nan", "150"])
+def test_cli_refuses_a_frame_rate_a_gif_cannot_store(tmp_path: Path, fps: str) -> None:
+    for index, frame in enumerate(_animation()[:4]):
+        frame.save(tmp_path / f"f_{index:05d}.png")
+    out = tmp_path / "out.gif"
+    result = _run_pack_gif(tmp_path, out, "--fps", fps)
+    assert result.returncode == 1
+    assert "from 0.0016 to 100 frames a second" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert not out.exists()
 
 
 def test_declared_packages_match_the_ci_command() -> None:
@@ -286,6 +320,23 @@ def _with_a_hole(frame: Image.Image) -> Image.Image:
 def _limit_file_size() -> None:
     signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
     resource.setrlimit(resource.RLIMIT_FSIZE, (1024, 1024))
+
+
+def _run_pack_gif(
+    *arguments: str | Path,
+    check: bool = False,
+    env: dict[str, str] | None = None,
+    preexec_fn: Callable[[], None] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *map(str, arguments)],
+        capture_output=True,
+        text=True,
+        check=check,
+        env=env,
+        preexec_fn=preexec_fn,
+        timeout=TIMEOUT,
+    )
 
 
 def _decode(data: bytes) -> NDArray[np.uint8]:
