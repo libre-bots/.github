@@ -13,7 +13,7 @@ and the CI, release and Renovate set-up.
 | `.github/workflows/release-finish.yml` | Reusable workflow: tags the images, writes the GitHub release, and checks that what was published installs and runs. |
 | `actions/ci-done/` | Action for the last job of a CI workflow. It passes only when every job in its `needs` succeeded or was skipped. |
 | `renovate/default.json` | The Renovate preset of every repository. |
-| `scripts/` | The version helper the release workflow runs and the helper that writes the test logos, with their tests. |
+| `scripts/` | The version helper the release workflow runs, the helper that writes the test logos and the GIF packer for the animated icons, with their tests. |
 
 ## Using the shared parts
 
