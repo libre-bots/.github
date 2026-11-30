@@ -21,6 +21,7 @@ One folder per bot, plus `org/` for the project itself and `shared/` for what ev
 |---|---|
 | `logo.svg` | The logo on a 1024 × 1024 canvas. |
 | `logo.png` | The same logo at 1024 × 1024 pixels. |
+| `logo-test.svg`, `logo-test.png` | The logo with every colour inverted, for a test bot or a test server. It is meant to look different at a glance, not to look good. |
 | `banner.svg` | The banner of the project, 1280 × 320. Only `org/` has one. |
 | `banner.gif` | The animated profile banner of a bot: 1360 × 480, 50 frames a second, a loop of six seconds. |
 | `source/` | The projects the other files are exported from: VectorCraft for logos and the project banner, EffectCraft for the animated banners. |
@@ -68,7 +69,14 @@ vectorcraft-cli convert brand/org/source/org.vectorcraft brand/org/logo.svg
 vectorcraft-cli convert brand/org/source/org.vectorcraft brand/org/logo.png --scale 1
 ```
 
-The other logos work the same way, with their folder's name in place of `org`. The banner has its own project:
+The other logos work the same way, with their folder's name in place of `org`. After a logo changed, write the
+test versions of all logos again:
+
+```sh
+python3 scripts/invert_logos.py
+```
+
+The banner has its own project:
 
 ```sh
 vectorcraft-cli convert brand/org/source/banner.vectorcraft brand/org/banner.svg
