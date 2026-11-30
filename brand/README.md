@@ -81,14 +81,8 @@ An animated banner is made in [EffectCraft](https://getartcraft.com/apps/effectc
 effectcraft-cli render --comp Output --format gif --project brand/starboard/source/banner.ecproj --out brand/starboard/banner.gif
 ```
 
-Set a bot's banner through Discord's API, not in the Developer Portal: the portal's upload dialog drops frames and
-changes the frame times, and the banner then plays slowly and in jerks. With the bot's token in `DISCORD_TOKEN`:
-
-```sh
-printf '{"banner":"data:image/gif;base64,%s"}' "$(base64 < brand/starboard/banner.gif | tr -d '\n')" |
-  curl -X PATCH https://discord.com/api/v10/users/@me -A "DiscordBot (https://github.com/libre-bots, 1.0)" \
-    -H "Authorization: Bot $DISCORD_TOKEN" -H "Content-Type: application/json" --data-binary @-
-```
+A bot's banner is set through Discord's API, never in the Developer Portal: the portal's upload dialog drops frames
+and changes the frame times, and the banner then plays slowly and in jerks.
 
 The exported files are never edited by hand. With the same version of the tool, the same project file gives
 the same files, so an export can be checked against its project. The project file names the version it was saved
