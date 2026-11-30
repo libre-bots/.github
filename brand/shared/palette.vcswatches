@@ -1,0 +1,106 @@
+{
+  "format": "vcswatches",
+  "version": 1,
+  "name": "Libre Bots",
+  "swatches": [
+    {
+      "name": "Background",
+      "paint": {
+        "type": "solid",
+        "color": {
+          "model": "rgb",
+          "r": 0.17254902,
+          "g": 0.17254902,
+          "b": 0.16470589
+        }
+      },
+      "global": true,
+      "spot": false
+    },
+    {
+      "name": "Project",
+      "paint": {
+        "type": "solid",
+        "color": {
+          "model": "rgb",
+          "r": 0.94509804,
+          "g": 0.9372549,
+          "b": 0.9098039
+        }
+      },
+      "global": true,
+      "spot": false
+    },
+    {
+      "name": "Starboard",
+      "paint": {
+        "type": "solid",
+        "color": {
+          "model": "rgb",
+          "r": 0.9372549,
+          "g": 0.62352943,
+          "b": 0.15294118
+        }
+      },
+      "global": true,
+      "spot": false
+    },
+    {
+      "name": "Tickets",
+      "paint": {
+        "type": "solid",
+        "color": {
+          "model": "rgb",
+          "r": 0.3647059,
+          "g": 0.7921569,
+          "b": 0.64705884
+        }
+      },
+      "global": true,
+      "spot": false
+    },
+    {
+      "name": "Moderation",
+      "paint": {
+        "type": "solid",
+        "color": {
+          "model": "rgb",
+          "r": 0.9411765,
+          "g": 0.6,
+          "b": 0.48235294
+        }
+      },
+      "global": true,
+      "spot": false
+    },
+    {
+      "name": "Giveaways",
+      "paint": {
+        "type": "solid",
+        "color": {
+          "model": "rgb",
+          "r": 0.92941177,
+          "g": 0.5764706,
+          "b": 0.69411767
+        }
+      },
+      "global": true,
+      "spot": false
+    },
+    {
+      "name": "Unassigned",
+      "paint": {
+        "type": "solid",
+        "color": {
+          "model": "rgb",
+          "r": 0.6862745,
+          "g": 0.6627451,
+          "b": 0.9254902
+        }
+      },
+      "global": true,
+      "spot": false
+    }
+  ],
+  "groups": []
+}
