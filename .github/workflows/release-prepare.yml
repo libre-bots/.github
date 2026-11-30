@@ -105,6 +105,7 @@ jobs:
           repository: ${{ fromJSON(toJSON(job)).workflow_repository }}
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
           path: .shared
+          sparse-checkout: scripts
           persist-credentials: false
 
       - name: Set up Python
