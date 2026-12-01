@@ -94,10 +94,13 @@ reviews:
         for any job, and an empty needs object, must fail.
     - path: "scripts/**/*.py"
       instructions: >-
-        Scripts use the standard library only; flag new third-party imports. next_version.py runs inside the shared
-        workflows, invert_logos.py is run by hand after a logo changed. Every behaviour change comes with a test in
-        scripts/test_*.py, for the version helper including malformed tags and re-runs on a commit that is already
-        tagged.
+        next_version.py runs inside the shared workflows and invert_logos.py is run by hand after a logo changed,
+        both with the standard library only. pack_gif.py is run by hand and may import Pillow and NumPy, which its
+        header declares at exact versions. Those pins and the ones in the CI test command are moved by hand and
+        together, because a new Pillow or NumPy can change the packed bytes and the icons then have to be packed
+        again; test_pack_gif.py keeps them equal. The tests may import pytest, and test_pack_gif.py also Pillow and
+        NumPy. Flag any other third-party import. Every behaviour change comes with a test in scripts/test_*.py,
+        for the version helper including malformed tags and re-runs on a commit that is already tagged.
     - path: "renovate/**"
       instructions: >-
         The Renovate preset every repository reads from main, so a change applies everywhere at once. Automerge

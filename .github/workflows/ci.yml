@@ -49,7 +49,7 @@ jobs:
           cache: false
 
       - name: Run the tests
-        run: mise exec -- uv run --python 3.12 --with pytest==9.2.0 pytest scripts
+        run: mise exec -- uv run --python 3.12 --with pytest==9.2.0 --with pillow==13.0.0 --with numpy==2.5.5 pytest scripts
 
   ci-done:
     name: CI Done
