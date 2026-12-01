@@ -1,6 +1,6 @@
 # Brand
 
-The logos and the banner of Libre Bots.
+The logos, banners and icons of Libre Bots.
 
 ## Layout
 
@@ -24,7 +24,9 @@ One folder per bot, plus `org/` for the project itself and `shared/` for what ev
 | `logo-test.svg`, `logo-test.png` | The logo with every colour inverted, for a test bot or a test server. It is meant to look different at a glance, not to look good. |
 | `banner.svg` | The banner of the project, 1280 × 320. Only `org/` has one. |
 | `banner.gif` | The animated profile banner of a bot: 1360 × 480, 50 frames a second, a loop of six seconds. |
-| `source/` | The projects the other files are exported from: VectorCraft for logos and the project banner, EffectCraft for the animated banners. |
+| `icon.gif` | The animated project logo: 512 × 512, 50 frames a second, a loop of 4.6 seconds. Only `org/` has one. |
+| `icon-<season>.gif` | The server icon for a season, `spring`, `summer`, `autumn` or `winter`: 512 × 512, 25 frames a second, a loop of six seconds. Only `org/` has them. |
+| `source/` | The projects the other files are exported from: VectorCraft for logos and the project banner, EffectCraft for the animated banners and the icons. In `org/` it also holds one folder per season with that icon's illustration, animation and pictures. |
 
 ## Colours
 
@@ -58,7 +60,29 @@ A bot's banner is a short cartoon for its Discord profile. The bot's logo is the
 the bot does. It uses the same colours and the same dark ground as the logos and has no text. The bottom left stays
 calm, because the profile picture covers it. The loop has no cut: it ends as it began.
 
-## Changing a logo or a banner
+## Icons
+
+`icon.gif` is the project mark as a short animation: it blinks, hops and sends out rings in the bot colours, and the
+four bot logos fly home into its antenna. It works as a server icon too.
+
+The season icons are Discord server icons, one for each season:
+
+| File | What it shows |
+|---|---|
+| `icon-spring.gif` | A meadow in the morning. A butterfly lands on the antenna. |
+| `icon-summer.gif` | A beach in the late afternoon. A wave runs up the sand, then a crab digs out and hurries past. |
+| `icon-autumn.gif` | A forest clearing. A falling maple leaf lands on the antenna and is flicked away. |
+| `icon-winter.gif` | A snowy night. Snow gathers on the hat and is shaken off. |
+
+They are illustrations, with gradients, soft shadows and depth, and are not bound to the colours above. The mascot in
+them is the project mark unchanged, flat in `#F1EFE8` and `#2C2C2A`; in winter it wears a hat.
+
+Discord shows the first frame of a server icon until the pointer is over it, so the first frame stands on its own as
+a still. Discord plays an animated server icon only for a server that has that perk through server boosts. A server
+icon is uploaded in Discord's server settings. Unlike the Developer Portal's banner dialog, that upload keeps every
+frame and its timing.
+
+## Changing a logo, a banner or an icon
 
 Every logo is drawn in [VectorCraft](https://getartcraft.com/apps/vectorcraft). Change the
 project file there, then export both files again from the root of the repository with `vectorcraft-cli`, which is
@@ -92,6 +116,68 @@ effectcraft-cli render --comp Output --format gif --project brand/starboard/sour
 A bot's banner is set through Discord's API, never in the Developer Portal: the portal's upload dialog drops frames
 and changes the frame times, and the banner then plays slowly and in jerks.
 
-The exported files are never edited by hand. With the same version of the tool, the same project file gives
-the same files, so an export can be checked against its project. The project file names the version it was saved
-with in its `generator` field.
+A season icon has an illustration and an animation. The illustration is the VectorCraft project, such as
+`org/source/spring/spring.vectorcraft`, and holds the whole scene. The animation is the EffectCraft project next to
+it, such as `spring.ecproj`. `icon.gif` has only an animation, `org/source/icon.ecproj`. Some things exist only in
+the animation, because the still does not show them: winter's twinkling stars, its snow cap and the snow that
+settles, splashes and is shaken off, and summer's swell, foam and wet sand.
+
+What the animation takes from the illustration can be read from the folder:
+
+- A layer with a file of its name in `assets/` is a picture, and the animation shows that file.
+- A layer that only groups other layers is neither a picture nor a shape.
+- Every other layer lives in the animation as shapes, the mascot included. It is in the illustration so that the
+  scene stays whole, and the animation holds its own copy, so changing it in VectorCraft alone does not change the
+  icon. Winter has no pictures: all of its layers are shapes.
+
+To change a picture, change its layer in VectorCraft and export it again into `assets/` under the layer's name: the
+layer alone, at 100 %, as a PNG with a transparent background, over the artboard of the layer's name if there is
+one, else over the artboard named like its parent layer, else over `scene`. Nothing is trimmed. A picture on an
+artboard of its own is placed by a fixed point of that artboard, so a redrawn one keeps that point where it was: on
+autumn's leaf artboards the foot of the stem sits at (100, 150), and the top left corner of the `leaf-shadow`
+artboard stands for the point (452, 150) of the scene. Some placement lives only in the animation, such as the base
+a summer frond turns about; moving it means changing the animation as well.
+
+To change something that moves, or the motion itself, change the animation in EffectCraft, and the illustration as
+well so that it stays whole.
+
+Then render the frames into an empty folder outside the repository and pack them with `scripts/pack_gif.py`, from
+the root of the repository. [uv](https://docs.astral.sh/uv/), a tool that runs Python scripts, installs the exact
+Pillow and NumPy versions the packer's header names. For winter:
+
+```sh
+effectcraft-cli render --comp Output --format png --project brand/org/source/winter/winter.ecproj --out /tmp/icon-winter/f.png
+uv run scripts/pack_gif.py /tmp/icon-winter brand/org/icon-winter.gif --fps 25 --keep '#f1efe8' --keep '#2c2c2a'
+```
+
+The other seasons work the same way, with their name in place of `winter`. For `icon.gif`:
+
+```sh
+effectcraft-cli render --comp Output --format png --project brand/org/source/icon.ecproj --out /tmp/icon/f.png
+uv run scripts/pack_gif.py /tmp/icon brand/org/icon.gif --fps 50 --keep '#f1efe8' --keep '#2c2c2a'
+```
+
+`--keep` holds the mascot's two colours exact; without it a season icon comes out with other bytes.
+
+Saving an EffectCraft project that has pictures stores their paths as absolute ones, with the home folder in them.
+Make them relative again before committing, with this command in the project's folder; it finds `assets/` from
+where it runs. For spring:
+
+```sh
+cd brand/org/source/spring
+effectcraft-cli script --eval 'for (var i = 1; i <= app.project.numItems; i++) { var item = app.project.item(i); if (item instanceof FootageItem) item.replace(new File("assets/" + item.file.name)); }' --project spring.ecproj --save
+```
+
+Run from anywhere else, it stops with an error but still saves, and then every picture path is absolute, even
+those that were relative before. If the command is forgotten or run in the wrong folder, the tests fail and name
+every absolute path. They run from the root of the repository:
+
+```sh
+uv run --python 3.12 --with pytest --with pillow --with numpy pytest scripts
+```
+
+CI runs the same tests with the exact versions in `.github/workflows/ci.yml`.
+
+The exported files are never edited by hand. With the same version of the tool, and for an icon the same packer, the
+same project file gives the same files, so an export can be checked against its project. A VectorCraft project
+names the version it was saved with in its `generator` field, an EffectCraft project in `savedBy`.

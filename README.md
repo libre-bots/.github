@@ -8,7 +8,7 @@ and the CI, release and Renovate set-up.
 | Path | What it is |
 |---|---|
 | `profile/README.md` | The front page of the organization on GitHub. |
-| `brand/` | Logos and banner, one folder per bot. See [brand/README.md](brand/README.md). |
+| `brand/` | Logos, banners and the animated icons, one folder per bot. See [brand/README.md](brand/README.md). |
 | `.github/workflows/release-prepare.yml` | Reusable workflow: works out the next version, builds the Python packages and container images, and creates the tag. |
 | `.github/workflows/release-finish.yml` | Reusable workflow: tags the images, writes the GitHub release, and checks that what was published installs and runs. |
 | `actions/ci-done/` | Action for the last job of a CI workflow. It passes only when every job in its `needs` succeeded or was skipped. |
