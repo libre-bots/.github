@@ -71,10 +71,12 @@ def is_image(text: str) -> bool:
         return True
     try:
         start = base64.b64decode(text[:64], validate=True)
+        # an SVG's root can follow a declaration, comments and a doctype
+        markup = base64.b64decode(text[:4096], validate=True) if start.lstrip().startswith(b"<") else b""
     except (binascii.Error, ValueError):
         return False
     webp = start[:4] == b"RIFF" and start[8:12] == b"WEBP"
-    return start.startswith((b"\x89PNG", b"\xff\xd8\xff", b"GIF8")) or webp or b"<svg" in start
+    return start.startswith((b"\x89PNG", b"\xff\xd8\xff", b"GIF8")) or webp or b"<svg" in markup
 
 
 @pytest.mark.parametrize(
@@ -168,6 +170,7 @@ def test_finds_a_picture_that_is_missing_and_one_that_is_not_used(tmp_path: Path
         "UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0",
         "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAw",
         "PD94bWwgdmVyc2lvbj0iMS4wIj8+PHN2ZyB4bWxucz0i",
+        "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiIHN0YW5kYWxvbmU9Im5vIj8+CjwhLS0gZHJhd24gYnkgaGFuZCAtLT4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=",
         "data:IMAGE/PNG;base64,iVBORw0KGgoAAAANSUhEUg",
         "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A",
     ],
@@ -184,6 +187,7 @@ def test_finds_embedded_image_data(tmp_path: Path, data: str) -> None:
         "data:text/plain,hello",
         "UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAAC",
         "PD94bWwgdmVyc2lvbj0iMS4wIj8+PG5vdGU+aGk8L25v",
+        "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiIHN0YW5kYWxvbmU9Im5vIj8+Cjxub3RlPm5vdGhpbmcgdG8gc2VlIGhlcmUsIG9ubHkgYSBub3RlPC9ub3RlPg==",
         "iVBOR is not a picture",
     ],
 )
