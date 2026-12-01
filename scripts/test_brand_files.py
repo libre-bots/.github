@@ -13,6 +13,7 @@ ORG = ROOT / "brand" / "org"
 SEASONS = ("spring", "summer", "autumn", "winter")
 ICONS = {"icon.gif": (230, 20)} | {f"icon-{season}.gif": (150, 40) for season in SEASONS}
 ABSOLUTE = re.compile(r"^(?:/(?![/*])|~/|[a-z]:[\\/]|\\\\|file:)|/Users/|/home/|[a-z]:\\Users\\|file://", re.IGNORECASE)
+EMBEDDED = re.compile(r"^(?:data:[a-z]+/|iVBORw0KGgo|/9j/|R0lGOD|UklGR)")
 PERSONAL = ("author", "authorTitle", "copyrightNotice", "copyrightUrl")
 
 
@@ -20,8 +21,9 @@ def problems(project: Path) -> list[str]:
     """Return one sentence for each thing in the project file that must not be committed, none when it is clean.
 
     Any project: not plain JSON; a filled author or copyright field; a string that starts like an absolute path or
-    a file URL, or names a home folder. An EffectCraft project also: a picture not named as assets/NAME, a picture
-    that is missing, and anything in its assets folder that it does not name, apart from .DS_Store.
+    a file URL, or names a home folder; a string that is an image as a data URL or as base64 (PNG, JPEG, GIF or WebP).
+    An EffectCraft project also: a picture not named as assets/NAME, a picture that is missing, and anything in its
+    assets folder that it does not name, apart from .DS_Store.
     """
     try:
         data = json.loads(project.read_text(encoding="utf-8"))
@@ -42,6 +44,8 @@ def problems(project: Path) -> list[str]:
             stack += value.values()
         elif isinstance(value, list):
             stack += value
+        elif isinstance(value, str) and EMBEDDED.match(value):
+            found.append(f"{project.name} holds embedded image data in a string of {len(value)} characters.")
         elif isinstance(value, str) and ABSOLUTE.search(value):
             absolute.add(value)
     found += [f"{project.name} contains an absolute path: {path}." for path in sorted(absolute - pictures)]
@@ -141,6 +145,21 @@ def test_finds_a_picture_that_is_missing_and_one_that_is_not_used(tmp_path: Path
     ]
 
 
+@pytest.mark.parametrize(
+    "data",
+    [
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg",
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ",
+        "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgH",
+        "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAAB",
+    ],
+)
+def test_finds_embedded_image_data(tmp_path: Path, data: str) -> None:
+    project = tmp_path / "spring.vectorcraft"
+    project.write_text(json.dumps({"document": {"layers": [{"name": "sky", "image": data}]}}), encoding="utf-8")
+    assert problems(project) == [f"spring.vectorcraft holds embedded image data in a string of {len(data)} characters."]
+
+
 def test_a_clean_project_has_no_problems(tmp_path: Path) -> None:
     project = _season(tmp_path, ["assets/sky.png", "assets/sun.png"], ["sky.png", "sun.png", ".DS_Store"])
     illustration = tmp_path / "spring.vectorcraft"
@@ -172,10 +191,11 @@ def test_every_icon_has_its_projects() -> None:
 
 
 @pytest.mark.parametrize(("name", "frames", "duration"), [(name, *timing) for name, timing in ICONS.items()])
-def test_every_icon_is_a_loop_of_the_right_size(name: str, frames: int, duration: int) -> None:
+def test_every_icon_is_a_gif_loop_of_the_right_size(name: str, frames: int, duration: int) -> None:
     icon = ORG / name
     assert icon.stat().st_size < 8_000_000
     with Image.open(icon) as image:
+        assert image.format == "GIF"
         assert image.size == (512, 512)
         assert image.info["loop"] == 0
         assert [frame.info["duration"] for frame in ImageSequence.Iterator(image)] == [duration] * frames

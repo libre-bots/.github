@@ -131,7 +131,8 @@ reviews:
         #2C2C2A. The animation projects (.ecproj), the season illustrations, their pictures and the icon GIFs are
         left out of the review because of their size. scripts/test_brand_files.py checks those files instead: every
         project under brand is plain JSON, has no filled author or copyright field, and has no string that starts
-        like an absolute path or a file URL or names a home folder; an animation names each picture as assets/NAME,
+        like an absolute path or a file URL or names a home folder, and no string that is an image as a data URL or as
+        base64; an animation names each picture as assets/NAME,
         each of those files exists, and its assets folder holds nothing else; every icon has its projects, is a
         512 x 512 GIF under 8 MB that loops forever, and has the frame count and frame time of its kind. It does
         not compare pixels.
