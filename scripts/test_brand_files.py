@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import re
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -13,7 +15,6 @@ ORG = ROOT / "brand" / "org"
 SEASONS = ("spring", "summer", "autumn", "winter")
 ICONS = {"icon.gif": (230, 20)} | {f"icon-{season}.gif": (150, 40) for season in SEASONS}
 ABSOLUTE = re.compile(r"^(?:/(?![/*])|~/|[a-z]:[\\/]|\\\\|file:)|/Users/|/home/|[a-z]:\\Users\\|file://", re.IGNORECASE)
-EMBEDDED = re.compile(r"^(?:data:[a-z]+/|iVBORw0KGgo|/9j/|R0lGOD|UklGR)")
 PERSONAL = ("author", "authorTitle", "copyrightNotice", "copyrightUrl")
 
 
@@ -21,7 +22,7 @@ def problems(project: Path) -> list[str]:
     """Return one sentence for each thing in the project file that must not be committed, none when it is clean.
 
     Any project: not plain JSON; a filled author or copyright field; a string that starts like an absolute path or
-    a file URL, or names a home folder; a string that is an image as a data URL or as base64 (PNG, JPEG, GIF or WebP).
+    a file URL, or names a home folder; a string that `is_image`.
     An EffectCraft project also: a picture not named as assets/NAME, a picture that is missing, and anything in its
     assets folder that it does not name, apart from .DS_Store.
     """
@@ -44,7 +45,7 @@ def problems(project: Path) -> list[str]:
             stack += value.values()
         elif isinstance(value, list):
             stack += value
-        elif isinstance(value, str) and EMBEDDED.match(value):
+        elif isinstance(value, str) and is_image(value):
             found.append(f"{project.name} holds embedded image data in a string of {len(value)} characters.")
         elif isinstance(value, str) and ABSOLUTE.search(value):
             absolute.add(value)
@@ -62,6 +63,18 @@ def problems(project: Path) -> list[str]:
     stray = sorted(entry.name for entry in assets.iterdir() if entry.name not in used) if assets.is_dir() else []
     found += [f"assets/{name} is not used by {project.name}." for name in stray]
     return found
+
+
+def is_image(text: str) -> bool:
+    """Whether the string is an image: a data URL of an image type, or base64 of a PNG, JPEG, GIF, WebP or SVG."""
+    if text[:11].lower() == "data:image/":
+        return True
+    try:
+        start = base64.b64decode(text[:64], validate=True)
+    except (binascii.Error, ValueError):
+        return False
+    webp = start[:4] == b"RIFF" and start[8:12] == b"WEBP"
+    return start.startswith((b"\x89PNG", b"\xff\xd8\xff", b"GIF8")) or webp or b"<svg" in start
 
 
 @pytest.mark.parametrize(
@@ -152,12 +165,32 @@ def test_finds_a_picture_that_is_missing_and_one_that_is_not_used(tmp_path: Path
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ",
         "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgH",
         "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAAB",
+        "UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0",
+        "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAw",
+        "PD94bWwgdmVyc2lvbj0iMS4wIj8+PHN2ZyB4bWxucz0i",
+        "data:IMAGE/PNG;base64,iVBORw0KGgoAAAANSUhEUg",
+        "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A",
     ],
 )
 def test_finds_embedded_image_data(tmp_path: Path, data: str) -> None:
     project = tmp_path / "spring.vectorcraft"
     project.write_text(json.dumps({"document": {"layers": [{"name": "sky", "image": data}]}}), encoding="utf-8")
     assert problems(project) == [f"spring.vectorcraft holds embedded image data in a string of {len(data)} characters."]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "data:text/plain,hello",
+        "UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAAC",
+        "PD94bWwgdmVyc2lvbj0iMS4wIj8+PG5vdGU+aGk8L25v",
+        "iVBOR is not a picture",
+    ],
+)
+def test_leaves_text_that_only_looks_like_image_data(tmp_path: Path, text: str) -> None:
+    project = tmp_path / "spring.vectorcraft"
+    project.write_text(json.dumps({"document": {"layers": [{"name": text}]}}), encoding="utf-8")
+    assert problems(project) == []
 
 
 def test_a_clean_project_has_no_problems(tmp_path: Path) -> None:
