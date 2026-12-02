@@ -89,8 +89,10 @@ frame and its timing.
 
 The bots use their own emojis in their panels, in place of the standard ones. Each bot uploads the shared emojis in
 `emojis/` and its own in `<bot>/emojis/` as application emojis to its Discord application, and finds each one by its
-name. The name is the file name without `.png`: 2 to 23 characters, lower-case letters, digits and underscores, and
-no two emojis share one, since a bot uploads both folders.
+name. A bot copies both folders into one and uploads that folder in one go: the upload removes every application
+emoji the folder does not hold, so uploading the folders one after the other would remove the first set again. The
+name is the file name without `.png`: 2 to 23 characters, lower-case letters, digits and underscores, and no two
+emojis share one, since a bot uploads both folders.
 
 An emoji is a 128 × 128 PNG with a transparent background, made from its own VectorCraft project in `source/` next to
 it. All of them stand on the same rounded square in the background colour, like a small logo: the symbol on it in the
