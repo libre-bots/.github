@@ -1,10 +1,11 @@
 # Brand
 
-The logos, banners and icons of Libre Bots.
+The logos, banners, icons and emojis of Libre Bots.
 
 ## Layout
 
-One folder per bot, plus `org/` for the project itself and `shared/` for what every project file uses.
+One folder per bot, plus `org/` for the project itself, `shared/` for what every project file uses and `emojis/` for
+the emojis every bot uses.
 
 | Folder | Used for |
 |---|---|
@@ -14,6 +15,7 @@ One folder per bot, plus `org/` for the project itself and `shared/` for what ev
 | `moderation/` | LibreModeration |
 | `giveaways/` | LibreGiveaways |
 | `shared/` | The palette, as a swatch library |
+| `emojis/` | The emojis of every bot's panels |
 
 ## Files
 
@@ -26,6 +28,7 @@ One folder per bot, plus `org/` for the project itself and `shared/` for what ev
 | `banner.gif` | The animated profile banner of a bot: 1360 × 480, 50 frames a second, a loop of six seconds. |
 | `icon.gif` | The animated project logo: 512 × 512, 50 frames a second, a loop of 4.6 seconds. Only `org/` has one. |
 | `icon-<season>.gif` | The server icon for a season, `spring`, `summer`, `autumn` or `winter`: 512 × 512, 25 frames a second, a loop of six seconds. Only `org/` has them. |
+| `emojis/` | The emojis only this bot uses, with their projects in `emojis/source/`. |
 | `source/` | The projects the other files are exported from: VectorCraft for logos and the project banner, EffectCraft for the animated banners and the icons. In `org/` it also holds one folder per season with that icon's illustration, animation and pictures. |
 
 ## Colours
@@ -81,6 +84,29 @@ Discord shows the first frame of a server icon until the pointer is over it, so 
 a still. Discord plays an animated server icon only for a server that has that perk through server boosts. A server
 icon is uploaded in Discord's server settings. Unlike the Developer Portal's banner dialog, that upload keeps every
 frame and its timing.
+
+## Emojis
+
+The bots use their own emojis in their panels, in place of the standard ones. Each bot uploads the shared emojis in
+`emojis/` and its own in `<bot>/emojis/` as application emojis to its Discord application, and finds each one by its
+name. A bot copies both folders into one and uploads that folder in one go: the upload removes every application
+emoji the folder does not hold, so uploading the folders one after the other would remove the first set again. The
+name is the file name without `.png`: 2 to 23 characters, lower-case letters, digits and underscores, and no two
+emojis share one, since a bot uploads both folders.
+
+An emoji is a 128 × 128 PNG with a transparent background, made from its own VectorCraft project in `source/` next to
+it. All of them stand on the same rounded square in the background colour, like a small logo: the symbol on it in the
+colours above, its details in the background colour. Green means on and done, coral off and failed, orange a warning
+or one of the starboard's areas, and the project colour an action.
+
+To change one, change its project and export it again from the root of the repository:
+
+```sh
+vectorcraft-cli convert brand/emojis/source/edit.vectorcraft brand/emojis/edit.png --scale 1
+```
+
+A bot's own emoji works the same way in its folder, such as `brand/starboard/emojis/`. After a change, upload the
+emoji again in every bot that uses it.
 
 ## Changing a logo, a banner or an icon
 

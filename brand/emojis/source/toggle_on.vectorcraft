@@ -1,0 +1,884 @@
+{
+  "format": "vectorcraft",
+  "version": 4,
+  "generator": "VectorCraft 0.25.1",
+  "pdfCompatible": false,
+  "document": {
+    "version": 3,
+    "title": "toggle_on",
+    "units": "Pixels",
+    "rulers": "artboard",
+    "color_mode": "Rgb",
+    "artboards": [
+      {
+        "id": 1,
+        "name": "Artboard 1",
+        "rect": {
+          "x0": 0.0,
+          "y0": 0.0,
+          "x1": 128.0,
+          "y1": 128.0
+        },
+        "show_center_mark": false,
+        "show_cross_hairs": false
+      }
+    ],
+    "layers": [
+      {
+        "id": 1,
+        "name": "Ground",
+        "locked": true,
+        "kind": {
+          "type": "layer",
+          "color": {
+            "Preset": 0
+          },
+          "template": false,
+          "printable": true,
+          "children": [
+            {
+              "id": 2,
+              "name": "Ground",
+              "appearance": {
+                "items": [
+                  {
+                    "kind": "fill",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.17254902,
+                        "g": 0.17254902,
+                        "b": 0.16470589
+                      },
+                      "swatch": "Background"
+                    }
+                  },
+                  {
+                    "kind": "stroke",
+                    "paint": {
+                      "type": "none"
+                    },
+                    "width": 0.0
+                  }
+                ]
+              },
+              "kind": {
+                "type": "path",
+                "path": {
+                  "subpaths": [
+                    {
+                      "anchors": [
+                        {
+                          "p": [
+                            32.0,
+                            4.0
+                          ],
+                          "in": [
+                            16.536027004737782,
+                            4.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            96.0,
+                            4.0
+                          ],
+                          "out": [
+                            111.46397299526222,
+                            4.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            124.0,
+                            32.0
+                          ],
+                          "in": [
+                            124.0,
+                            16.536027004737782
+                          ]
+                        },
+                        {
+                          "p": [
+                            124.0,
+                            96.0
+                          ],
+                          "out": [
+                            124.0,
+                            111.46397299526222
+                          ]
+                        },
+                        {
+                          "p": [
+                            96.0,
+                            124.0
+                          ],
+                          "in": [
+                            111.46397299526222,
+                            124.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            32.0,
+                            124.0
+                          ],
+                          "out": [
+                            16.536027004737782,
+                            124.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            4.0,
+                            96.0
+                          ],
+                          "in": [
+                            4.0,
+                            111.46397299526222
+                          ]
+                        },
+                        {
+                          "p": [
+                            4.0,
+                            32.0
+                          ],
+                          "out": [
+                            4.0,
+                            16.536027004737782
+                          ]
+                        }
+                      ],
+                      "closed": true
+                    }
+                  ]
+                },
+                "live": {
+                  "shape": "rectangle",
+                  "w": 120.0,
+                  "h": 120.0,
+                  "radii": [
+                    28.0,
+                    28.0,
+                    28.0,
+                    28.0
+                  ],
+                  "xf": [
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    4.0,
+                    4.0
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "name": "toggle_on",
+        "kind": {
+          "type": "layer",
+          "color": {
+            "Preset": 1
+          },
+          "template": false,
+          "printable": true,
+          "children": [
+            {
+              "id": 4,
+              "name": "Track",
+              "appearance": {
+                "items": [
+                  {
+                    "kind": "fill",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.3647059,
+                        "g": 0.7921569,
+                        "b": 0.64705884
+                      },
+                      "swatch": "Tickets"
+                    }
+                  },
+                  {
+                    "kind": "stroke",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.17254902,
+                        "g": 0.17254902,
+                        "b": 0.16470589
+                      },
+                      "swatch": "Background"
+                    },
+                    "width": 6.0,
+                    "join": "Round",
+                    "align": "Outside"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "path",
+                "path": {
+                  "subpaths": [
+                    {
+                      "anchors": [
+                        {
+                          "p": [
+                            38.0,
+                            36.0
+                          ],
+                          "in": [
+                            22.536027004737782,
+                            36.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            90.0,
+                            36.0
+                          ],
+                          "out": [
+                            105.46397299526222,
+                            36.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            118.0,
+                            64.0
+                          ],
+                          "in": [
+                            118.0,
+                            48.53602700473778
+                          ]
+                        },
+                        {
+                          "p": [
+                            118.0,
+                            64.0
+                          ],
+                          "out": [
+                            118.0,
+                            79.46397299526222
+                          ]
+                        },
+                        {
+                          "p": [
+                            90.0,
+                            92.0
+                          ],
+                          "in": [
+                            105.46397299526222,
+                            92.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            38.0,
+                            92.0
+                          ],
+                          "out": [
+                            22.536027004737782,
+                            92.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            10.0,
+                            64.0
+                          ],
+                          "in": [
+                            10.0,
+                            79.46397299526222
+                          ]
+                        },
+                        {
+                          "p": [
+                            10.0,
+                            64.0
+                          ],
+                          "out": [
+                            10.0,
+                            48.53602700473778
+                          ]
+                        }
+                      ],
+                      "closed": true
+                    }
+                  ]
+                },
+                "live": {
+                  "shape": "rectangle",
+                  "w": 108.0,
+                  "h": 56.0,
+                  "radii": [
+                    28.0,
+                    28.0,
+                    28.0,
+                    28.0
+                  ],
+                  "xf": [
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    10.0,
+                    36.0
+                  ]
+                }
+              }
+            },
+            {
+              "id": 5,
+              "name": "Knob",
+              "appearance": {
+                "items": [
+                  {
+                    "kind": "fill",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.94509804,
+                        "g": 0.9372549,
+                        "b": 0.9098039
+                      },
+                      "swatch": "Project"
+                    }
+                  },
+                  {
+                    "kind": "stroke",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.17254902,
+                        "g": 0.17254902,
+                        "b": 0.16470589
+                      },
+                      "swatch": "Background"
+                    },
+                    "width": 6.0,
+                    "join": "Round",
+                    "align": "Outside"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "path",
+                "path": {
+                  "subpaths": [
+                    {
+                      "anchors": [
+                        {
+                          "p": [
+                            67.0,
+                            64.0
+                          ],
+                          "in": [
+                            67.0,
+                            76.70254924610825
+                          ],
+                          "out": [
+                            67.0,
+                            51.29745075389175
+                          ],
+                          "kind": "Smooth"
+                        },
+                        {
+                          "p": [
+                            90.0,
+                            41.0
+                          ],
+                          "in": [
+                            77.29745075389175,
+                            41.0
+                          ],
+                          "out": [
+                            102.70254924610825,
+                            41.0
+                          ],
+                          "kind": "Smooth"
+                        },
+                        {
+                          "p": [
+                            113.0,
+                            64.0
+                          ],
+                          "in": [
+                            113.0,
+                            51.29745075389175
+                          ],
+                          "out": [
+                            113.0,
+                            76.70254924610825
+                          ],
+                          "kind": "Smooth"
+                        },
+                        {
+                          "p": [
+                            90.0,
+                            87.0
+                          ],
+                          "in": [
+                            102.70254924610825,
+                            87.0
+                          ],
+                          "out": [
+                            77.29745075389175,
+                            87.0
+                          ],
+                          "kind": "Smooth"
+                        }
+                      ],
+                      "closed": true
+                    }
+                  ]
+                },
+                "live": {
+                  "shape": "ellipse",
+                  "w": 46.0,
+                  "h": 46.0,
+                  "pie": [
+                    0.0,
+                    360.0
+                  ],
+                  "xf": [
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    67.0,
+                    41.0
+                  ]
+                }
+              }
+            },
+            {
+              "id": 6,
+              "name": "Eye left",
+              "appearance": {
+                "items": [
+                  {
+                    "kind": "fill",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.17254902,
+                        "g": 0.17254902,
+                        "b": 0.16470589
+                      },
+                      "swatch": "Background"
+                    }
+                  },
+                  {
+                    "kind": "stroke",
+                    "paint": {
+                      "type": "none"
+                    },
+                    "width": 0.0
+                  }
+                ]
+              },
+              "kind": {
+                "type": "path",
+                "path": {
+                  "subpaths": [
+                    {
+                      "anchors": [
+                        {
+                          "p": [
+                            82.5,
+                            57.0
+                          ],
+                          "in": [
+                            80.70507456304992,
+                            57.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            82.5,
+                            57.0
+                          ],
+                          "out": [
+                            84.29492543695008,
+                            57.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            85.75,
+                            60.25
+                          ],
+                          "in": [
+                            85.75,
+                            58.45507456304992
+                          ]
+                        },
+                        {
+                          "p": [
+                            85.75,
+                            67.75
+                          ],
+                          "out": [
+                            85.75,
+                            69.54492543695008
+                          ]
+                        },
+                        {
+                          "p": [
+                            82.5,
+                            71.0
+                          ],
+                          "in": [
+                            84.29492543695008,
+                            71.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            82.5,
+                            71.0
+                          ],
+                          "out": [
+                            80.70507456304992,
+                            71.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            79.25,
+                            67.75
+                          ],
+                          "in": [
+                            79.25,
+                            69.54492543695008
+                          ]
+                        },
+                        {
+                          "p": [
+                            79.25,
+                            60.25
+                          ],
+                          "out": [
+                            79.25,
+                            58.45507456304992
+                          ]
+                        }
+                      ],
+                      "closed": true
+                    }
+                  ]
+                },
+                "live": {
+                  "shape": "rectangle",
+                  "w": 6.5,
+                  "h": 14.0,
+                  "radii": [
+                    3.25,
+                    3.25,
+                    3.25,
+                    3.25
+                  ],
+                  "xf": [
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    79.25,
+                    57.0
+                  ]
+                }
+              }
+            },
+            {
+              "id": 7,
+              "name": "Eye right",
+              "appearance": {
+                "items": [
+                  {
+                    "kind": "fill",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.17254902,
+                        "g": 0.17254902,
+                        "b": 0.16470589
+                      },
+                      "swatch": "Background"
+                    }
+                  },
+                  {
+                    "kind": "stroke",
+                    "paint": {
+                      "type": "none"
+                    },
+                    "width": 0.0
+                  }
+                ]
+              },
+              "kind": {
+                "type": "path",
+                "path": {
+                  "subpaths": [
+                    {
+                      "anchors": [
+                        {
+                          "p": [
+                            97.5,
+                            57.0
+                          ],
+                          "in": [
+                            95.70507456304992,
+                            57.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            97.5,
+                            57.0
+                          ],
+                          "out": [
+                            99.29492543695008,
+                            57.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            100.75,
+                            60.25
+                          ],
+                          "in": [
+                            100.75,
+                            58.45507456304992
+                          ]
+                        },
+                        {
+                          "p": [
+                            100.75,
+                            67.75
+                          ],
+                          "out": [
+                            100.75,
+                            69.54492543695008
+                          ]
+                        },
+                        {
+                          "p": [
+                            97.5,
+                            71.0
+                          ],
+                          "in": [
+                            99.29492543695008,
+                            71.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            97.5,
+                            71.0
+                          ],
+                          "out": [
+                            95.70507456304992,
+                            71.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            94.25,
+                            67.75
+                          ],
+                          "in": [
+                            94.25,
+                            69.54492543695008
+                          ]
+                        },
+                        {
+                          "p": [
+                            94.25,
+                            60.25
+                          ],
+                          "out": [
+                            94.25,
+                            58.45507456304992
+                          ]
+                        }
+                      ],
+                      "closed": true
+                    }
+                  ]
+                },
+                "live": {
+                  "shape": "rectangle",
+                  "w": 6.5,
+                  "h": 14.0,
+                  "radii": [
+                    3.25,
+                    3.25,
+                    3.25,
+                    3.25
+                  ],
+                  "xf": [
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    94.25,
+                    57.0
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "swatches": [
+      {
+        "name": "[None]",
+        "paint": {
+          "type": "none"
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Background",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.17254902,
+            "g": 0.17254902,
+            "b": 0.16470589
+          }
+        },
+        "global": true,
+        "spot": false
+      },
+      {
+        "name": "Project",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.94509804,
+            "g": 0.9372549,
+            "b": 0.9098039
+          }
+        },
+        "global": true,
+        "spot": false
+      },
+      {
+        "name": "Starboard",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.9372549,
+            "g": 0.62352943,
+            "b": 0.15294118
+          }
+        },
+        "global": true,
+        "spot": false
+      },
+      {
+        "name": "Tickets",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.3647059,
+            "g": 0.7921569,
+            "b": 0.64705884
+          }
+        },
+        "global": true,
+        "spot": false
+      },
+      {
+        "name": "Moderation",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.9411765,
+            "g": 0.6,
+            "b": 0.48235294
+          }
+        },
+        "global": true,
+        "spot": false
+      },
+      {
+        "name": "Giveaways",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.92941177,
+            "g": 0.5764706,
+            "b": 0.69411767
+          }
+        },
+        "global": true,
+        "spot": false
+      },
+      {
+        "name": "Unassigned",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.6862745,
+            "g": 0.6627451,
+            "b": 0.9254902
+          }
+        },
+        "global": true,
+        "spot": false
+      }
+    ],
+    "swatch_groups": [],
+    "graphic_styles": [],
+    "symbols": [],
+    "guides": [],
+    "grid": {
+      "spacing": 72.0,
+      "subdivisions": 8
+    },
+    "raster_effects_ppi": 72.0,
+    "images": {},
+    "next_id": 8,
+    "metadata": {
+      "author": "",
+      "authorTitle": "",
+      "description": "",
+      "keywords": [],
+      "rating": 0,
+      "copyrightStatus": "unknown",
+      "copyrightNotice": "",
+      "copyrightUrl": "",
+      "created": 1796221703,
+      "modified": 1796221703
+    },
+    "layers_open": [
+      1
+    ]
+  },
+  "images": {}
+}

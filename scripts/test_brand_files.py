@@ -16,6 +16,11 @@ SEASONS = ("spring", "summer", "autumn", "winter")
 ICONS = {"icon.gif": (230, 20)} | {f"icon-{season}.gif": (150, 40) for season in SEASONS}
 ABSOLUTE = re.compile(r"^(?:/(?![/*])|~/|[a-z]:[\\/]|\\\\|file:)|/Users/|/home/|[a-z]:\\Users\\|file://", re.IGNORECASE)
 PERSONAL = ("author", "authorTitle", "copyrightNotice", "copyrightUrl")
+EMOJI_FOLDERS = sorted([ROOT / "brand" / "emojis", *(ROOT / "brand").glob("*/emojis")])
+EMOJIS = sorted(path for folder in EMOJI_FOLDERS for path in folder.glob("*.png"))
+# Discord's limits for an application emoji
+EMOJI_NAME = re.compile(r"[a-z0-9_]{2,23}")
+EMOJI_BYTES = 256 * 1024
 
 
 def problems(project: Path) -> list[str]:
@@ -236,6 +241,26 @@ def test_every_icon_is_a_gif_loop_of_the_right_size(name: str, frames: int, dura
         assert image.size == (512, 512)
         assert image.info["loop"] == 0
         assert [frame.info["duration"] for frame in ImageSequence.Iterator(image)] == [duration] * frames
+
+
+def test_every_emoji_has_its_project_and_a_name_no_other_emoji_has() -> None:
+    assert EMOJIS
+    names = [emoji.stem for emoji in EMOJIS]
+    assert sorted(name for name in names if names.count(name) > 1) == []
+    for folder in EMOJI_FOLDERS:
+        projects = sorted(project.stem for project in (folder / "source").glob("*.vectorcraft"))
+        assert projects == sorted(emoji.stem for emoji in folder.glob("*.png"))
+
+
+@pytest.mark.parametrize("emoji", EMOJIS, ids=lambda emoji: str(emoji.relative_to(ROOT)))
+def test_every_emoji_is_a_transparent_png_of_128_pixels(emoji: Path) -> None:
+    assert EMOJI_NAME.fullmatch(emoji.stem)
+    assert emoji.stat().st_size < EMOJI_BYTES
+    with Image.open(emoji) as image:
+        assert image.format == "PNG"
+        assert image.size == (128, 128)
+        assert image.mode == "RGBA"
+        assert image.getchannel("A").getextrema()[0] == 0
 
 
 def _season(folder: Path, pictures: list[str], files: list[str]) -> Path:
