@@ -14,6 +14,9 @@ the emojis every bot uses.
 | `tickets/` | LibreTickets |
 | `moderation/` | LibreModeration |
 | `giveaways/` | LibreGiveaways |
+| `welcome/` | LibreWelcome |
+| `community/` | LibreCommunity |
+| `tools/` | LibreTools |
 | `shared/` | The palette, as a swatch library |
 | `emojis/` | The emojis of every bot's panels |
 
@@ -41,7 +44,9 @@ the emojis every bot uses.
 | `#5DCAA5` | Tickets |
 | `#F0997B` | Moderation |
 | `#ED93B1` | Giveaways |
-| `#AFA9EC` | Not assigned yet |
+| `#85B7EB` | Welcome |
+| `#AFA9EC` | Community |
+| `#CEDA84` | Tools |
 
 `shared/palette.vcswatches` holds these colours as named swatches.
 
@@ -57,7 +62,7 @@ the emojis every bot uses.
 ## Banners
 
 The project banner: the project mark stands left of the wordmark. The wordmark is drawn as strokes as wide as an eye, not set in a font.
-The line under it has five dashes: one in each bot colour and one in the colour that is not assigned yet.
+The line under it has seven dashes, one in each bot's colour, ordered by hue.
 
 A bot's banner is a short cartoon for its Discord profile. The bot's logo is the character, and the story shows what
 the bot does. It uses the same colours and the same dark ground as the logos and has no text. The bottom left stays

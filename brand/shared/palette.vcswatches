@@ -88,7 +88,21 @@
       "spot": false
     },
     {
-      "name": "Unassigned",
+      "name": "Welcome",
+      "paint": {
+        "type": "solid",
+        "color": {
+          "model": "rgb",
+          "r": 0.52156866,
+          "g": 0.7176471,
+          "b": 0.92156863
+        }
+      },
+      "global": true,
+      "spot": false
+    },
+    {
+      "name": "Community",
       "paint": {
         "type": "solid",
         "color": {
@@ -96,6 +110,20 @@
           "r": 0.6862745,
           "g": 0.6627451,
           "b": 0.9254902
+        }
+      },
+      "global": true,
+      "spot": false
+    },
+    {
+      "name": "Tools",
+      "paint": {
+        "type": "solid",
+        "color": {
+          "model": "rgb",
+          "r": 0.80784315,
+          "g": 0.85490197,
+          "b": 0.5176471
         }
       },
       "global": true,
