@@ -14,6 +14,9 @@ the emojis every bot uses.
 | `tickets/` | LibreTickets |
 | `moderation/` | LibreModeration |
 | `giveaways/` | LibreGiveaways |
+| `welcome/` | LibreWelcome |
+| `community/` | LibreCommunity |
+| `tools/` | LibreTools |
 | `shared/` | The palette, as a swatch library |
 | `emojis/` | The emojis of every bot's panels |
 
@@ -41,7 +44,9 @@ the emojis every bot uses.
 | `#5DCAA5` | Tickets |
 | `#F0997B` | Moderation |
 | `#ED93B1` | Giveaways |
-| `#AFA9EC` | Not assigned yet |
+| `#85B7EB` | Welcome |
+| `#AFA9EC` | Community |
+| `#CEDA84` | Tools |
 
 `shared/palette.vcswatches` holds these colours as named swatches.
 
