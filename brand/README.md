@@ -62,7 +62,8 @@ the emojis every bot uses.
 ## Banners
 
 The project banner: the project mark stands left of the wordmark. The wordmark is drawn as strokes as wide as an eye, not set in a font.
-The line under it has five dashes: one in each bot colour and one in the colour that is not assigned yet.
+The line under it has five dashes, in the colours of Starboard, Tickets, Moderation, Giveaways and Community. It was
+drawn before Welcome and Tools had colours, so theirs are not in it yet.
 
 A bot's banner is a short cartoon for its Discord profile. The bot's logo is the character, and the story shows what
 the bot does. It uses the same colours and the same dark ground as the logos and has no text. The bottom left stays
