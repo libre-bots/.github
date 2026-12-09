@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from next_version import next_version
+from next_version import checked_version, next_version
 
 TODAY = date(2026, 11, 25)
 
@@ -97,6 +97,46 @@ def test_malformed_tags_are_ignored(junk):
     assert result.previous_tag == "v1.2.3"
 
 
+@pytest.mark.parametrize(
+    ("tags", "version", "tag", "previous", "prerelease"),
+    [
+        ([], "0.1.0", "v0.1.0", "", False),
+        (["v1.2.3"], "1.3.0", "v1.3.0", "v1.2.3", False),
+        (["v1.2.3", "v1.3.0-rc.1"], "1.3.0-rc.2", "v1.3.0-rc.2", "v1.3.0-rc.1", True),
+        (["v1.2.3", "v1.3.0-rc.2"], "1.3.0", "v1.3.0", "v1.2.3", False),
+        (["v1.2.3", "v1.3.0"], "1.3.0", "v1.3.0", "v1.2.3", False),
+        (["v1.2.3", "junk", "v01.4.0"], "1.2.4", "v1.2.4", "v1.2.3", False),
+        (["v2026.11.0"], "2026.12.0", "v2026.12.0", "v2026.11.0", False),
+    ],
+)
+def test_checked_version(tags, version, tag, previous, prerelease):
+    result = checked_version(tags, version)
+    assert (result.tag, result.previous_tag, result.prerelease) == (tag, previous, prerelease)
+
+
+def test_checked_version_python_form():
+    assert checked_version(["v1.2.3"], "1.3.0-rc.1").python == "1.3.0rc1"
+
+
+@pytest.mark.parametrize("version", ["v1.3.0", "1.3", "01.3.0", "1.3.0-rc.0", "1.3.0-beta.1", "", "Unreleased"])
+def test_checked_version_rejects_malformed(version):
+    with pytest.raises(ValueError):
+        checked_version(["v1.2.3"], version)
+
+
+@pytest.mark.parametrize(
+    ("tags", "version"),
+    [
+        (["v1.3.0"], "1.2.4"),
+        (["v1.3.0"], "1.3.0-rc.1"),
+        (["v1.3.0-rc.2"], "1.3.0-rc.1"),
+    ],
+)
+def test_checked_version_rejects_older_than_a_tag(tags, version):
+    with pytest.raises(ValueError):
+        checked_version(tags, version)
+
+
 def _git(repo, *args):
     subprocess.run(
         ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
@@ -142,3 +182,29 @@ def test_cli_calver_without_bump(tmp_path):
         cwd=repo, env=env, check=True, capture_output=True, text=True,
     )
     assert "prerelease=false" in result.stdout.splitlines()
+
+
+def test_cli_checks_a_given_version(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "one")
+    _git(repo, "tag", "v0.1.0")
+    script = Path(__file__).parent / "next_version.py"
+    env = {k: v for k, v in os.environ.items() if k != "GITHUB_OUTPUT"}
+    result = subprocess.run(
+        [sys.executable, str(script), "--version", "0.2.0-rc.1"],
+        cwd=repo, env=env, check=True, capture_output=True, text=True,
+    )
+    assert result.stdout.splitlines() == [
+        "tag=v0.2.0-rc.1",
+        "version=0.2.0-rc.1",
+        "python-version=0.2.0rc1",
+        "previous-tag=v0.1.0",
+        "prerelease=true",
+    ]
+    failed = subprocess.run(
+        [sys.executable, str(script), "--version", "0.0.9"], cwd=repo, env=env, capture_output=True, text=True
+    )
+    assert failed.returncode == 1
+    assert "older than the release v0.1.0" in failed.stderr

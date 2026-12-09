@@ -114,6 +114,19 @@ def next_version(
     return _with_previous(version, _previous(parsed, version))
 
 
+def checked_version(tags: Iterable[str], version: str) -> Version:
+    """Return the release of a version taken from the changelog; refuse one that is not newer than every other tag."""
+    parsed = {t: p for t in tags if (p := _parse(t))}
+    wanted = _parse(f"v{version}")
+    if wanted is None:
+        raise ValueError(f"not a release version: {version}")
+    newer = sorted((_order(p), tag) for tag, p in parsed.items() if _order(p) > _order(wanted))
+    if newer:
+        raise ValueError(f"v{version} is older than the release {newer[-1][1]}")
+    result = _format(wanted[:3], wanted[3])
+    return _with_previous(result, _previous(parsed, result))
+
+
 def _git_tags(*args: str) -> list[str]:
     result = subprocess.run(["git", "tag", *args], capture_output=True, text=True, check=True)
     return result.stdout.split()
@@ -124,16 +137,20 @@ def main() -> int:
     parser.add_argument("--bump", default="")
     parser.add_argument("--prerelease", action="store_true")
     parser.add_argument("--scheme", default="semver")
+    parser.add_argument("--version", default="", help="check this version instead of working out the next one")
     args = parser.parse_args()
     try:
-        version = next_version(
-            _git_tags("--list"),
-            _git_tags("--points-at", "HEAD"),
-            args.bump,
-            args.prerelease,
-            args.scheme,
-            datetime.now(timezone.utc).date(),
-        )
+        if args.version:
+            version = checked_version(_git_tags("--list"), args.version)
+        else:
+            version = next_version(
+                _git_tags("--list"),
+                _git_tags("--points-at", "HEAD"),
+                args.bump,
+                args.prerelease,
+                args.scheme,
+                datetime.now(timezone.utc).date(),
+            )
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

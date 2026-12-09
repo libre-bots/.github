@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+from check_fragments import fragment_errors
+
+SCRIPT = Path(__file__).parent / "check_fragments.py"
+
+
+def _write(root: Path, path: str, text: str = "Tiers change a post's emoji.\n") -> str:
+    (root / path).parent.mkdir(parents=True, exist_ok=True)
+    (root / path).write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("kind", ["feature", "fix", "breaking", "internal"])
+def test_accepts_a_fragment_of_every_type(tmp_path: Path, kind: str) -> None:
+    assert fragment_errors(12, [_write(tmp_path, f"changes/12.{kind}.md")], tmp_path) == []
+
+
+def test_accepts_two_types_for_one_pull_request(tmp_path: Path) -> None:
+    added = [_write(tmp_path, "changes/12.feature.md"), _write(tmp_path, "changes/12.breaking.md")]
+    assert fragment_errors(12, added, tmp_path) == []
+
+
+def test_missing_fragment_fails(tmp_path: Path) -> None:
+    errors = fragment_errors(12, [], tmp_path)
+    assert len(errors) == 1
+    assert "changes/12.<type>.md" in errors[0]
+
+
+@pytest.mark.parametrize(
+    ("path", "reason"),
+    [
+        ("changes/12.feature.txt", "is not named"),
+        ("changes/12.feature", "is not named"),
+        ("changes/012.fix.md", "is not named"),
+        ("changes/12.feature.1.md", "is not named"),
+        ("changes/+tidy.fix.md", "is not named"),
+        ("changes/sub/12.fix.md", "is not named"),
+        ("changes/12.misc.md", "unknown type misc"),
+        ("changes/12.Feature.md", "is not named"),
+        ("changes/13.fix.md", "names pull request 13"),
+    ],
+)
+def test_invalid_fragment_fails(tmp_path: Path, path: str, reason: str) -> None:
+    errors = fragment_errors(12, [_write(tmp_path, path)], tmp_path)
+    assert reason in errors[0]
+    assert "Add a changelog fragment" in errors[-1]
+
+
+def test_empty_fragment_fails(tmp_path: Path) -> None:
+    errors = fragment_errors(12, [_write(tmp_path, "changes/12.fix.md", " \n")], tmp_path)
+    assert "is empty" in errors[0]
+
+
+def test_invalid_fragment_next_to_a_valid_one_fails(tmp_path: Path) -> None:
+    added = [_write(tmp_path, "changes/12.fix.md"), _write(tmp_path, "changes/11.fix.md")]
+    assert fragment_errors(12, added, tmp_path) == [
+        "changes/11.fix.md names pull request 11, but this is pull request 12."
+    ]
+
+
+def test_cli_reads_the_added_paths_from_standard_input(tmp_path: Path) -> None:
+    _write(tmp_path, "changes/12.fix.md")
+    passed = subprocess.run(
+        [sys.executable, str(SCRIPT), "--pull-request", "12"],
+        input="changes/12.fix.md\n", cwd=tmp_path, capture_output=True, text=True,
+    )
+    assert passed.returncode == 0
+    failed = subprocess.run(
+        [sys.executable, str(SCRIPT), "--pull-request", "12"], input="", cwd=tmp_path, capture_output=True, text=True
+    )
+    assert failed.returncode == 1
+    assert failed.stdout.startswith("::error::Add a changelog fragment")
