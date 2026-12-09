@@ -1,0 +1,247 @@
+name: Release pull request
+
+on:
+  workflow_call:
+    inputs:
+      bump:
+        description: Version bump, one of patch, minor or major; required for the semver scheme and ignored for calver.
+        type: string
+        default: ""
+      prerelease:
+        description: Whether the release is a release candidate; the calver scheme has none and rejects it.
+        type: boolean
+        required: true
+      scheme:
+        description: Version scheme, semver or calver.
+        type: string
+        default: semver
+      app-client-id:
+        description: Client ID of the GitHub App that pushes the branch and opens the pull request, from vars.RELEASE_APP_CLIENT_ID.
+        type: string
+        required: true
+    secrets:
+      app-key:
+        description: Private key of that GitHub App, from the secret RELEASE_APP_KEY.
+        required: true
+    outputs:
+      version:
+        description: Version the pull request releases, without the leading v.
+        value: ${{ jobs.changelog.outputs.version }}
+      url:
+        description: URL of the release pull request.
+        value: ${{ jobs.pull-request.outputs.url }}
+
+permissions: {}
+
+env:
+  TOWNCRIER: towncrier@26.9.0
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Require the main branch
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Releases run only on refs/heads/main, not on $REF."
+            exit 1
+          fi
+
+      - name: Require the current tip of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tip=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" != "$SHA" ]; then
+            echo "::error::main moved from $SHA to $tip after this run started; run the release again."
+            exit 1
+          fi
+
+      - name: Check out the caller
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require the shared workflow source
+        env:
+          WORKFLOW_REPOSITORY: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          WORKFLOW_SHA: ${{ fromJSON(toJSON(job)).workflow_sha }}
+        run: |
+          if [ -z "$WORKFLOW_REPOSITORY" ] || [ -z "$WORKFLOW_SHA" ]; then
+            echo "::error::The job context has no workflow_repository or workflow_sha, so the shared scripts cannot be checked out."
+            exit 1
+          fi
+
+      - name: Check out the shared scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # actionlint 1.7.12 does not know these job properties yet.
+          repository: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          path: .shared
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          python-version: "3.12"
+          version: "0.13.13"
+          enable-cache: false
+
+      - name: Compute the version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+          PRERELEASE: ${{ inputs.prerelease }}
+          SCHEME: ${{ inputs.scheme }}
+        run: |
+          args=(--bump "$BUMP" --scheme "$SCHEME")
+          if [ "$PRERELEASE" = "true" ]; then
+            args+=(--prerelease)
+          fi
+          uv run --no-project python .shared/scripts/next_version.py "${args[@]}"
+
+      - name: Require an unreleased version
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+            echo "::error::main is already released as $TAG; there is nothing new to release."
+            exit 1
+          fi
+          top=""
+          if [ -f CHANGELOG.md ]; then
+            top=$(uv run --no-project python .shared/scripts/changelog.py top-version CHANGELOG.md)
+          fi
+          if [ -n "$top" ] && ! git rev-parse -q --verify "refs/tags/v$top" > /dev/null; then
+            echo "::error::The newest section of CHANGELOG.md, $top, has no tag yet; finish its release or revert its release pull request first."
+            exit 1
+          fi
+
+      - name: Write the changelog
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          if [ "$PRERELEASE" = "true" ]; then
+            # The final release lists these entries again, so a candidate keeps the fragments.
+            uvx "$TOWNCRIER" build --version "$VERSION" --keep
+          else
+            uvx "$TOWNCRIER" build --version "$VERSION" --yes
+            git rm -q --ignore-unmatch 'changes/*.internal.md'
+          fi
+          since=$(uv run --no-project python .shared/scripts/next_version.py --last-stable)
+          if [ -n "$since" ]; then
+            range="$since..HEAD"
+          else
+            range=HEAD
+          fi
+          updates=$(git log --format=%an "$range" | grep -cxF 'renovate[bot]' || true)
+          uv run --no-project python .shared/scripts/changelog.py complete \
+            --version "$VERSION" --dependency-updates "$updates" CHANGELOG.md
+          git add CHANGELOG.md
+          mkdir -p "$RUNNER_TEMP/release"
+          uv run --no-project python .shared/scripts/changelog.py section --version "$VERSION" CHANGELOG.md \
+            > "$RUNNER_TEMP/release/notes.md"
+          cat "$RUNNER_TEMP/release/notes.md"
+          git diff --cached --binary > "$RUNNER_TEMP/release/changes.patch"
+
+      - name: Upload the release changes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-changes
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          overwrite: true
+
+  # The app token stays out of the job that runs towncrier, whose dependencies are not pinned.
+  pull-request:
+    needs: changelog
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      url: ${{ steps.pull-request.outputs.url }}
+    steps:
+      - name: Check out the caller
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the release changes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-changes
+          path: ${{ runner.temp }}/release
+
+      - name: Create the app token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ inputs.app-client-id }}
+          private-key: ${{ secrets.app-key }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Push the release branch
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          SERVER_URL: ${{ github.server_url }}
+          VERSION: ${{ needs.changelog.outputs.version }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tip=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" != "$SHA" ]; then
+            echo "::error::main moved from $SHA to $tip while the changelog was written; run the release again."
+            exit 1
+          fi
+          git apply --index "$RUNNER_TEMP/release/changes.patch"
+          # towncrier's dependencies are not pinned, so the patch may only write the changelog and delete fragments.
+          if git diff --cached --no-renames --name-status | grep -vE $'^[AM]\tCHANGELOG\\.md$|^D\tchanges/[^/]+\\.md$' > /dev/null; then
+            echo "::error::The release changes touch files other than CHANGELOG.md and the fragments in changes/."
+            exit 1
+          fi
+          user_id=$(gh api "users/${APP_SLUG}[bot]" --jq .id)
+          git -c user.name="${APP_SLUG}[bot]" -c user.email="$user_id+${APP_SLUG}[bot]@users.noreply.github.com" \
+            -c commit.gpgsign=false commit -q -m "Release $VERSION"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w 0)
+          echo "::add-mask::$auth"
+          # The header goes to git through its environment, so the token is in no argument list.
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.$SERVER_URL/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          branch="release/v$VERSION"
+          # With the owner in head, a fork's pull request from a branch of the same name does not match.
+          number=$(gh api "repos/$REPO/pulls?state=open&base=main&head=${REPO%%/*}:$branch" --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr close "$number" --repo "$REPO"
+          fi
+          # Moving the branch across a workflow change on main would need the app's workflows permission.
+          if git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
+            gh api -X DELETE "repos/$REPO/git/refs/heads/$branch"
+          fi
+          git push -q origin "HEAD:refs/heads/$branch"
+
+      - name: Open the pull request
+        id: pull-request
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.changelog.outputs.version }}
+        run: |
+          url=$(gh pr create --repo "$REPO" --base main --head "release/v$VERSION" --title "Release $VERSION" \
+            --body-file "$RUNNER_TEMP/release/notes.md")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Release pull request: $url" >> "$GITHUB_STEP_SUMMARY"

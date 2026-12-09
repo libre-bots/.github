@@ -1,0 +1,99 @@
+name: Release announce
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: Name of the bot or package, the title shows it before the version, for example LibreStarboard.
+        type: string
+        required: true
+      colour:
+        description: Accent colour of the announcement as #RRGGBB, the bot's colour from brand/README.md, for example #EF9F27.
+        type: string
+        required: true
+      version:
+        description: Release version without the leading v, as release-prepare outputs it; a release candidate is not announced.
+        type: string
+        required: true
+      notes:
+        description: The version's section of CHANGELOG.md, as release-prepare outputs it.
+        type: string
+        required: true
+    secrets:
+      discord-webhook:
+        description: URL of the Discord webhook that posts the announcement, from the secret DISCORD_RELEASES_WEBHOOK.
+        required: true
+
+permissions: {}
+
+jobs:
+  discord:
+    if: ${{ !contains(inputs.version, '-') }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require the shared workflow source
+        env:
+          WORKFLOW_REPOSITORY: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          WORKFLOW_SHA: ${{ fromJSON(toJSON(job)).workflow_sha }}
+        run: |
+          if [ -z "$WORKFLOW_REPOSITORY" ] || [ -z "$WORKFLOW_SHA" ]; then
+            echo "::error::The job context has no workflow_repository or workflow_sha, so the shared scripts cannot be checked out."
+            exit 1
+          fi
+
+      - name: Check out the shared scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # actionlint 1.7.12 does not know these job properties yet.
+          repository: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          path: .shared
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          python-version: "3.12"
+          version: "0.13.13"
+          enable-cache: false
+
+      - name: Write the message
+        env:
+          NAME: ${{ inputs.name }}
+          COLOUR: ${{ inputs.colour }}
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/v${{ inputs.version }}
+        run: |
+          printf '%s' "$NOTES" | uv run --no-project python .shared/scripts/announcement.py \
+            --name "$NAME" --version "$VERSION" --url "$URL" --colour "$COLOUR" > "$RUNNER_TEMP/discord.json"
+
+      - name: Post to Discord
+        env:
+          WEBHOOK_URL: ${{ secrets.discord-webhook }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "::error::The discord-webhook secret is empty."
+            exit 1
+          fi
+          # Webhooks send Components V2 only with with_components; wait makes Discord answer only once the message exists.
+          query="with_components=true&wait=true"
+          case "$WEBHOOK_URL" in
+            *\?*) WEBHOOK_URL="$WEBHOOK_URL&$query" ;;
+            *) WEBHOOK_URL="$WEBHOOK_URL?$query" ;;
+          esac
+          # The URL goes to curl through its config on standard input, so it is in no argument list or message.
+          if ! status=$(printf 'url = "%s"\n' "$WEBHOOK_URL" | curl --config - --silent --max-time 30 \
+            --header 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/discord.json" \
+            --output "$RUNNER_TEMP/discord-answer.json" --write-out '%{http_code}' 2> /dev/null); then
+            echo "::error::The post to the Discord webhook failed before Discord answered."
+            exit 1
+          fi
+          if [ "${status:0:1}" != "2" ]; then
+            reason=$(jq -r '.message // empty' "$RUNNER_TEMP/discord-answer.json" 2> /dev/null || true)
+            echo "::error::Discord refused the announcement with HTTP $status${reason:+: $reason}."
+            exit 1
+          fi
+          echo "Posted the announcement to Discord."
