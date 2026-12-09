@@ -8,7 +8,7 @@ on:
         type: string
         required: true
       colour:
-        description: Colour of the embed as #RRGGBB, the bot's colour from brand/README.md, for example #EF9F27.
+        description: Accent colour of the announcement as #RRGGBB, the bot's colour from brand/README.md, for example #EF9F27.
         type: string
         required: true
       version:
@@ -79,6 +79,8 @@ jobs:
             echo "::error::The discord-webhook secret is empty."
             exit 1
           fi
+          # Webhooks send Components V2 only with this query.
+          case "$WEBHOOK_URL" in *\?*) WEBHOOK_URL="$WEBHOOK_URL&with_components=true" ;; *) WEBHOOK_URL="$WEBHOOK_URL?with_components=true" ;; esac
           # The URL goes to curl through its config on standard input, so it is in no argument list or message.
           if ! status=$(printf 'url = "%s"\n' "$WEBHOOK_URL" | curl --config - --silent --max-time 30 \
             --header 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/discord.json" \
