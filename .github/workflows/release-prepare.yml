@@ -12,7 +12,7 @@ on:
         type: string
         default: "[]"
       ci-timeout:
-        description: How long to wait for the CI Done check of the released commit to finish, in whole minutes from 1 to 9999.
+        description: How long to wait for the CI Done check of the released commit to finish, in whole minutes from 1 to 300 (a job on a GitHub-hosted runner stops after six hours).
         type: number
         default: 60
     outputs:
@@ -226,8 +226,8 @@ jobs:
           SHA: ${{ github.sha }}
           TIMEOUT: ${{ inputs.ci-timeout }}
         run: |
-          if ! [[ "$TIMEOUT" =~ ^[1-9][0-9]{0,3}$ ]]; then
-            echo "::error::ci-timeout must be a whole number of minutes from 1 to 9999, not '$TIMEOUT'."
+          if ! [[ "$TIMEOUT" =~ ^[1-9][0-9]{0,2}$ ]] || (( TIMEOUT > 300 )); then
+            echo "::error::ci-timeout must be a whole number of minutes from 1 to 300, not '$TIMEOUT'."
             exit 1
           fi
           deadline=$(( $(date +%s) + TIMEOUT * 60 ))
