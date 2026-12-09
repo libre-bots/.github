@@ -133,11 +133,14 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
+          uv run --no-project python .shared/scripts/changelog.py towncrier-config \
+            --template .shared/scripts/changelog-template.md towncrier.toml > "$RUNNER_TEMP/towncrier.toml"
+          towncrier=(uvx "$TOWNCRIER" build --config "$RUNNER_TEMP/towncrier.toml" --dir . --version "$VERSION")
           if [ "$PRERELEASE" = "true" ]; then
             # The final release lists these entries again, so a candidate keeps the fragments.
-            uvx "$TOWNCRIER" build --version "$VERSION" --keep
+            "${towncrier[@]}" --keep
           else
-            uvx "$TOWNCRIER" build --version "$VERSION" --yes
+            "${towncrier[@]}" --yes
             git rm -q --ignore-unmatch 'changes/*.internal.md'
           fi
           since=$(uv run --no-project python .shared/scripts/next_version.py --last-stable)

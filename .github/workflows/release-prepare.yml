@@ -151,7 +151,8 @@ jobs:
         env:
           VERSION: ${{ steps.changelog.outputs.version }}
         run: |
-          leftover=$(git ls-files -- 'changes/*.breaking.md' 'changes/*.feature.md' 'changes/*.fix.md' 'changes/*.internal.md')
+          leftover=$(git ls-files -- 'changes/*.breaking.md' 'changes/*.deprecation.md' 'changes/*.feature.md' \
+            'changes/*.optimization.md' 'changes/*.bugfix.md' 'changes/*.documentation.md' 'changes/*.internal.md')
           if [ -n "$leftover" ]; then
             echo "::error::The section of $VERSION leaves out ${leftover//$'\n'/, }, which reached main after its release pull request was made; revert that pull request and run the release again."
             exit 1
