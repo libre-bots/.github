@@ -79,8 +79,12 @@ jobs:
             echo "::error::The discord-webhook secret is empty."
             exit 1
           fi
-          # Webhooks send Components V2 only with this query.
-          case "$WEBHOOK_URL" in *\?*) WEBHOOK_URL="$WEBHOOK_URL&with_components=true" ;; *) WEBHOOK_URL="$WEBHOOK_URL?with_components=true" ;; esac
+          # Webhooks send Components V2 only with with_components; wait makes Discord answer only once the message exists.
+          query="with_components=true&wait=true"
+          case "$WEBHOOK_URL" in
+            *\?*) WEBHOOK_URL="$WEBHOOK_URL&$query" ;;
+            *) WEBHOOK_URL="$WEBHOOK_URL?$query" ;;
+          esac
           # The URL goes to curl through its config on standard input, so it is in no argument list or message.
           if ! status=$(printf 'url = "%s"\n' "$WEBHOOK_URL" | curl --config - --silent --max-time 30 \
             --header 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/discord.json" \

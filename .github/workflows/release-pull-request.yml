@@ -54,6 +54,18 @@ jobs:
             exit 1
           fi
 
+      - name: Require the current tip of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tip=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" != "$SHA" ]; then
+            echo "::error::main moved from $SHA to $tip after this run started; run the release again."
+            exit 1
+          fi
+
       - name: Check out the caller
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,9 +115,16 @@ jobs:
       - name: Require an unreleased version
         env:
           TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
             echo "::error::main is already released as $TAG; there is nothing new to release."
+            exit 1
+          fi
+          # A merged release pull request whose release has not finished yet already holds this version's section.
+          if [ -f CHANGELOG.md ] && uv run --no-project python .shared/scripts/changelog.py section \
+            --version "$VERSION" CHANGELOG.md > /dev/null 2>&1; then
+            echo "::error::CHANGELOG.md already has a section for $VERSION, but $TAG does not exist yet; finish that release first."
             exit 1
           fi
 
@@ -121,7 +140,8 @@ jobs:
             uvx "$TOWNCRIER" build --version "$VERSION" --yes
             git rm -q --ignore-unmatch 'changes/*.internal.md'
           fi
-          if since=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' HEAD 2> /dev/null); then
+          since=$(uv run --no-project python .shared/scripts/next_version.py --last-stable)
+          if [ -n "$since" ]; then
             range="$since..HEAD"
           else
             range=HEAD
@@ -149,7 +169,14 @@ jobs:
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           SERVER_URL: ${{ github.server_url }}
           VERSION: ${{ steps.version.outputs.version }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
+          tip=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" != "$SHA" ]; then
+            echo "::error::main moved from $SHA to $tip while the changelog was written; run the release again."
+            exit 1
+          fi
           user_id=$(gh api "users/${APP_SLUG}[bot]" --jq .id)
           git -c user.name="${APP_SLUG}[bot]" -c user.email="$user_id+${APP_SLUG}[bot]@users.noreply.github.com" \
             -c commit.gpgsign=false commit -q -m "Release $VERSION"

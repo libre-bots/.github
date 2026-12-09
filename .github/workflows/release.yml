@@ -16,7 +16,9 @@ on:
     branches: [main]
     paths: [CHANGELOG.md]
 
-concurrency: release
+concurrency:
+  group: release-${{ github.event_name }}
+  queue: max
 
 permissions: {}
 

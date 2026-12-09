@@ -12,7 +12,7 @@ on:
         type: string
         default: "[]"
       ci-timeout:
-        description: Minutes to wait for the CI Done check of the released commit to finish.
+        description: How long to wait for the CI Done check of the released commit to finish, in whole minutes from 1 to 9999.
         type: number
         default: 60
     outputs:
@@ -183,10 +183,27 @@ jobs:
           SHA: ${{ github.sha }}
           TIMEOUT: ${{ inputs.ci-timeout }}
         run: |
+          if ! [[ "$TIMEOUT" =~ ^[1-9][0-9]{0,3}$ ]]; then
+            echo "::error::ci-timeout must be a whole number of minutes from 1 to 9999, not '$TIMEOUT'."
+            exit 1
+          fi
           deadline=$(( $(date +%s) + TIMEOUT * 60 ))
+          state="not read yet"
           while true; do
-            state=$(gh api "repos/$REPO/commits/$SHA/check-runs?check_name=CI%20Done&app_id=15368" \
-              --jq '.check_runs | max_by(.id) | if . == null then "missing" else "\(.status) \(.conclusion)" end')
+            left=$(( deadline - $(date +%s) ))
+            if [ "$left" -le 0 ]; then
+              echo "::error::The check run CI Done on $SHA did not finish within $TIMEOUT minutes (state: $state)."
+              exit 1
+            fi
+            if ! state=$(timeout "$left" gh api "repos/$REPO/commits/$SHA/check-runs?check_name=CI%20Done&app_id=15368" \
+              --jq '.check_runs | max_by(.id) | if . == null then "missing" else "\(.status) \(.conclusion)" end'); then
+              echo "::error::Reading the check run CI Done on $SHA failed or did not answer within the $TIMEOUT minutes."
+              exit 1
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::The check run CI Done on $SHA did not finish within $TIMEOUT minutes (state: $state)."
+              exit 1
+            fi
             case "$state" in
               "completed success")
                 echo "CI Done on $SHA is green."
@@ -197,12 +214,10 @@ jobs:
                 exit 1
                 ;;
             esac
-            if [ "$(date +%s)" -ge "$deadline" ]; then
-              echo "::error::The check run CI Done on $SHA did not finish within $TIMEOUT minutes (state: $state)."
-              exit 1
-            fi
-            echo "CI Done on $SHA is $state; checking again in 30 seconds."
-            sleep 30
+            left=$(( deadline - $(date +%s) ))
+            pause=$(( left < 30 ? left : 30 ))
+            echo "CI Done on $SHA is $state; checking again in $pause seconds."
+            sleep "$pause"
           done
 
   python:

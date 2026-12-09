@@ -51,7 +51,17 @@ A release workflow runs on `workflow_dispatch` and on a push to `main` that chan
 calls `release-pull-request.yml`; on the push it calls `release-prepare.yml`, then `release-finish.yml` and
 `release-announce.yml` when `release-prepare.yml` outputs `release` as `true`. The inputs are described in the workflow
 files, and [this repository's release workflow](.github/workflows/release.yml) is a complete example without packages,
-images or an announcement.
+images or an announcement. Its concurrency keeps the two apart: pushes queue behind each other and are never replaced,
+and a dispatch never cancels a release.
+
+Renovate, in a repository's `renovate.json`:
+
+```json
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>libre-bots/.github//renovate/default"]
+}
+```
 
 ## Releasing a repository
 
@@ -65,8 +75,10 @@ each release's section.
 or `major`, and tick the box for a release candidate. It opens the pull request "Release <version>" from the branch
 `release/v<version>`: towncrier writes the version's section at the top of `CHANGELOG.md` and deletes the fragments
 (a release candidate keeps them, and the final release drops the candidates' sections). Running it again for the same
-version updates that pull request. Merging it releases the version: the tag, the packages and images, the GitHub
-release with the section as its notes and, except for a release candidate, the announcement on Discord.
+version updates that pull request; a run whose commit is no longer the tip of `main` stops, so start a new one.
+Merging it releases the version: the tag, the packages and images, the GitHub release with the section as its notes
+and, except for a release candidate, the announcement on Discord. A version is only proposed and only released when
+it is newer than every tag, release candidates included.
 
 **The configuration.** `towncrier.toml` in the repository root, with the repository's name in the link:
 
@@ -117,13 +129,119 @@ holds these, visible to every repository that releases:
 | `RELEASE_APP_KEY` | Secret | A private key of the app. |
 | `DISCORD_RELEASES_WEBHOOK` | Secret | The URL of the Discord webhook that announces releases. |
 
-Renovate, in a repository's `renovate.json`:
+### Moving a repository to the release pull request
 
-```json
-{
-  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>libre-bots/.github//renovate/default"]
-}
+Before raising the pin past v0.2.0:
+
+1. Add `towncrier.toml` and `CHANGELOG.md` as above, add the fragment check to CI and to `CI Done`'s `needs`, and
+   delete `.github/release.yml`: the release notes come from `CHANGELOG.md`, no longer from GitHub's generated notes.
+2. In `release.yml`, the dispatch calls `release-pull-request.yml` with `bump` and `prerelease` (and `scheme` for
+   calver), and `release-prepare.yml` runs on the push to `main` instead. It no longer takes `bump`, `prerelease` or
+   `scheme` and no longer outputs `previous-tag`.
+3. The PyPI job stays where it is. It and `finish` only run when `needs.prepare.outputs.release == 'true'`; `finish`
+   no longer takes `previous-tag` and takes `notes: ${{ needs.prepare.outputs.notes }}`.
+4. The workflow's concurrency is one group per event with `queue: max`. actionlint 1.7.12 does not know `queue` yet;
+   a repository that runs actionlint ignores that message the way [this repository](.github/actionlint.yaml) does.
+
+The complete `release.yml` of a repository with a Python package (the hub adds its `images` input to `prepare`):
+
+```yaml
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump.
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      prerelease:
+        description: Create a release candidate.
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+
+concurrency:
+  group: release-${{ github.event_name }}
+  queue: max
+
+permissions: {}
+
+jobs:
+  pull-request:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    permissions:
+      contents: read
+    uses: libre-bots/.github/.github/workflows/release-pull-request.yml@<commit> # vX.Y.Z
+    with:
+      bump: ${{ inputs.bump }}
+      prerelease: ${{ inputs.prerelease }}
+      app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+    secrets:
+      app-key: ${{ secrets.RELEASE_APP_KEY }}
+
+  prepare:
+    if: ${{ github.event_name == 'push' }}
+    permissions:
+      contents: write
+      checks: read
+      packages: write
+    uses: libre-bots/.github/.github/workflows/release-prepare.yml@<commit> # vX.Y.Z
+    with:
+      python-projects: .:librebots.kit
+
+  pypi:
+    needs: prepare
+    if: ${{ needs.prepare.outputs.release == 'true' }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - name: Download the distributions
+        uses: actions/download-artifact@<commit> # vX.Y.Z
+        with:
+          name: python-dist
+          path: dist
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@<commit> # vX.Y.Z
+        with:
+          skip-existing: true
+
+  finish:
+    needs: [prepare, pypi]
+    if: ${{ needs.prepare.outputs.release == 'true' }}
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    uses: libre-bots/.github/.github/workflows/release-finish.yml@<commit> # vX.Y.Z
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
+      version: ${{ needs.prepare.outputs.version }}
+      python-version: ${{ needs.prepare.outputs.python-version }}
+      prerelease: ${{ needs.prepare.outputs.prerelease }}
+      images: ${{ needs.prepare.outputs.images }}
+      python-distributions: librebots-kit
+      notes: ${{ needs.prepare.outputs.notes }}
+
+  announce:
+    needs: [prepare, finish]
+    permissions:
+      contents: read
+    uses: libre-bots/.github/.github/workflows/release-announce.yml@<commit> # vX.Y.Z
+    with:
+      name: librebots-kit
+      colour: "#F1EFE8"
+      version: ${{ needs.prepare.outputs.version }}
+      notes: ${{ needs.prepare.outputs.notes }}
+    secrets:
+      discord-webhook: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
 ```
 
 ## Versions
