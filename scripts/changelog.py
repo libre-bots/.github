@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 HEADING = re.compile(r"^## (\S+) \(\d{4}-\d{2}-\d{2}\)$", re.MULTILINE)
+ANY_HEADING = re.compile(r"^## ", re.MULTILINE)
 
 
 class Section(NamedTuple):
@@ -18,9 +19,12 @@ class Section(NamedTuple):
 
 
 def _sections(text: str) -> list[Section]:
-    headings = list(HEADING.finditer(text))
-    ends = [heading.start() for heading in headings[1:]] + [len(text)]
-    return [Section(heading[1], heading.start(), heading.end(), end) for heading, end in zip(headings, ends)]
+    sections: list[Section] = []
+    for heading in HEADING.finditer(text):
+        following = ANY_HEADING.search(text, heading.end())
+        end = following.start() if following else len(text)
+        sections.append(Section(heading[1], heading.start(), heading.end(), end))
+    return sections
 
 
 def top_version(text: str) -> str | None:

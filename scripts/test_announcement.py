@@ -7,8 +7,6 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent))
-
 from announcement import TEXT_LIMIT, description, discord_message
 
 SCRIPT = Path(__file__).parent / "announcement.py"
@@ -72,14 +70,24 @@ def test_description_counts_emoji_as_two() -> None:
     assert result == f"[Full release notes]({URL})"
 
 
+def test_description_refuses_a_limit_without_room_for_the_link() -> None:
+    with pytest.raises(ValueError):
+        description("x" * 100, URL, len(f"[Full release notes]({URL})") - 1)
+
+
+def test_description_with_room_only_for_the_link() -> None:
+    link = f"[Full release notes]({URL})"
+    assert description("x" * 100, URL, len(link)) == link
+
+
 def test_cli_writes_the_message(tmp_path: Path) -> None:
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "--name", "Starboard", "--version", "1.3.0", "--url", URL, "--colour", "#EF9F27"],
-        input=NOTES, capture_output=True, text=True, check=True,
+        input=NOTES, capture_output=True, text=True, check=True, timeout=60,
     )
     assert json.loads(result.stdout)["components"][0]["accent_color"] == 0xEF9F27
     failed = subprocess.run(
         [sys.executable, str(SCRIPT), "--name", "S", "--version", "1", "--url", URL, "--colour", "orange"],
-        input=NOTES, capture_output=True, text=True,
+        input=NOTES, capture_output=True, text=True, timeout=60,
     )
     assert failed.returncode == 1

@@ -6,8 +6,6 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent))
-
 from changelog import completed, dependency_line, section, top_version
 
 SCRIPT = Path(__file__).parent / "changelog.py"
@@ -38,6 +36,17 @@ def test_section_is_the_text_below_the_heading() -> None:
         "### Fixed\n\n- Posts keep their colour. ([#9](https://github.com/libre-bots/starboard/pull/9))"
     )
     assert section(HEAD + RELEASE + OLDER, "1.3.0") == RELEASE.split("\n\n", 1)[1].strip()
+
+
+def test_section_ends_at_any_section_heading() -> None:
+    text = HEAD + "## 1.3.0 (2026-12-09)\n\n- New.\n\n## Notes\n\nNot part of 1.3.0.\n\n" + OLDER
+    assert section(text, "1.3.0") == "- New."
+    assert top_version("## Unreleased\n\n- Soon.\n\n" + RELEASE) == "1.3.0"
+
+
+def test_completed_adds_the_line_before_a_following_heading() -> None:
+    text = completed(HEAD + "## 1.3.0 (2026-12-09)\n\n- New.\n\n## Notes\n\nKept.\n", "1.3.0", 0)
+    assert text == HEAD + "## 1.3.0 (2026-12-09)\n\n- New.\n\nNo dependency updates.\n\n## Notes\n\nKept.\n"
 
 
 def test_section_of_a_missing_version_fails() -> None:
@@ -92,18 +101,18 @@ def test_completed_without_the_section_fails() -> None:
 def test_cli_reads_standard_input_and_completes_in_place(tmp_path: Path) -> None:
     top = subprocess.run(
         [sys.executable, str(SCRIPT), "top-version", "-"],
-        input=HEAD + RELEASE, capture_output=True, text=True, check=True,
+        input=HEAD + RELEASE, capture_output=True, text=True, check=True, timeout=60,
     )
     assert top.stdout == "1.3.0\n"
     changelog = tmp_path / "CHANGELOG.md"
     changelog.write_text(HEAD + RELEASE + OLDER, encoding="utf-8")
     subprocess.run(
         [sys.executable, str(SCRIPT), "complete", "--version", "1.3.0", "--dependency-updates", "1", str(changelog)],
-        check=True,
+        check=True, timeout=60,
     )
     shown = subprocess.run(
         [sys.executable, str(SCRIPT), "section", "--version", "1.3.0", str(changelog)],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, check=True, timeout=60,
     )
     assert shown.stdout.endswith("pull/13))\n\n1 dependency update.\n")
 
@@ -112,7 +121,8 @@ def test_cli_fails_on_a_missing_section(tmp_path: Path) -> None:
     changelog = tmp_path / "CHANGELOG.md"
     changelog.write_text(HEAD, encoding="utf-8")
     result = subprocess.run(
-        [sys.executable, str(SCRIPT), "section", "--version", "1.3.0", str(changelog)], capture_output=True, text=True
+        [sys.executable, str(SCRIPT), "section", "--version", "1.3.0", str(changelog)],
+        capture_output=True, text=True, timeout=60,
     )
     assert result.returncode == 1
     assert "no section for 1.3.0" in result.stderr

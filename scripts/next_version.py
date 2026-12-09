@@ -86,14 +86,16 @@ def next_version(
     scheme: str,
     today: date,
 ) -> Version:
-    """Return the version the next release of a repository gets."""
+    """Return the version the next release of a repository gets; refuse one that is not newer than every other tag."""
     if scheme not in SCHEMES:
         raise ValueError(f"unknown scheme: {scheme}")
     tags = list(tags)
     if scheme == "calver":
         if prerelease:
             raise ValueError("calver releases have no release candidates")
-        return _calver(tags, head_tags, today)
+        version = _calver(tags, head_tags, today)
+        _require_newest(tags, version)
+        return version
     if bump not in BUMPS:
         raise ValueError(f"unknown bump: {bump}")
 
@@ -111,20 +113,33 @@ def next_version(
             version = _format(core, max(candidates, default=0) + 1)
         else:
             version = _format(core, None)
-    return _with_previous(version, _previous(parsed, version))
+    version = _with_previous(version, _previous(parsed, version))
+    _require_newest(tags, version)
+    return version
+
+
+def _require_newest(tags: Iterable[str], version: Version) -> None:
+    current = _order(_parse(version.tag))
+    newer = sorted((_order(p), tag) for tag in tags if (p := _parse(tag)) and _order(p) > current)
+    if newer:
+        raise ValueError(f"{version.tag} is older than the release {newer[-1][1]}")
 
 
 def checked_version(tags: Iterable[str], version: str) -> Version:
     """Return the release of a version taken from the changelog; refuse one that is not newer than every other tag."""
-    parsed = {t: p for t in tags if (p := _parse(t))}
+    tags = list(tags)
     wanted = _parse(f"v{version}")
     if wanted is None:
-        raise ValueError(f"not a release version: {version}")
-    newer = sorted((_order(p), tag) for tag, p in parsed.items() if _order(p) > _order(wanted))
-    if newer:
-        raise ValueError(f"v{version} is older than the release {newer[-1][1]}")
+        raise ValueError(f"not a release version: {version!r}")
     result = _format(wanted[:3], wanted[3])
-    return _with_previous(result, _previous(parsed, result))
+    _require_newest(tags, result)
+    return _with_previous(result, _previous({t: p for t in tags if (p := _parse(t))}, result))
+
+
+def last_stable_tag(tags: Iterable[str]) -> str:
+    """Return the newest of the tags that is a stable release, empty when there is none."""
+    stable = [(_order(p), tag) for tag in tags if (p := _parse(tag)) and p[3] is None]
+    return max(stable)[1] if stable else ""
 
 
 def _git_tags(*args: str) -> list[str]:
@@ -137,10 +152,16 @@ def main() -> int:
     parser.add_argument("--bump", default="")
     parser.add_argument("--prerelease", action="store_true")
     parser.add_argument("--scheme", default="semver")
-    parser.add_argument("--version", default="", help="check this version instead of working out the next one")
+    parser.add_argument("--version", help="check this version instead of working out the next one")
+    parser.add_argument(
+        "--last-stable", action="store_true", help="print the newest stable release tag reachable from HEAD and stop"
+    )
     args = parser.parse_args()
     try:
-        if args.version:
+        if args.last_stable:
+            print(last_stable_tag(_git_tags("--merged", "HEAD")))
+            return 0
+        if args.version is not None:
             version = checked_version(_git_tags("--list"), args.version)
         else:
             version = next_version(

@@ -6,8 +6,6 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent))
-
 from check_fragments import fragment_errors
 
 SCRIPT = Path(__file__).parent / "check_fragments.py"
@@ -71,11 +69,12 @@ def test_cli_reads_the_added_paths_from_standard_input(tmp_path: Path) -> None:
     _write(tmp_path, "changes/12.fix.md")
     passed = subprocess.run(
         [sys.executable, str(SCRIPT), "--pull-request", "12"],
-        input="changes/12.fix.md\n", cwd=tmp_path, capture_output=True, text=True,
+        input="changes/12.fix.md\n", cwd=tmp_path, capture_output=True, text=True, timeout=60,
     )
     assert passed.returncode == 0
     failed = subprocess.run(
-        [sys.executable, str(SCRIPT), "--pull-request", "12"], input="", cwd=tmp_path, capture_output=True, text=True
+        [sys.executable, str(SCRIPT), "--pull-request", "12"],
+        input="", cwd=tmp_path, capture_output=True, text=True, timeout=60,
     )
     assert failed.returncode == 1
     assert failed.stdout.startswith("::error::Add a changelog fragment")

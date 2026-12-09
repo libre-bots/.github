@@ -17,8 +17,6 @@ import pytest
 from numpy.typing import NDArray
 from PIL import Image, ImageSequence
 
-sys.path.insert(0, str(Path(__file__).parent))
-
 from pack_gif import choose_palette, dither_table, lzw, pack
 
 SCRIPT = Path(__file__).parent / "pack_gif.py"

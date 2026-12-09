@@ -6,9 +6,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent))
-
-from next_version import checked_version, next_version
+from next_version import checked_version, last_stable_tag, next_version
 
 TODAY = date(2026, 11, 25)
 
@@ -137,11 +135,41 @@ def test_checked_version_rejects_older_than_a_tag(tags, version):
         checked_version(tags, version)
 
 
+@pytest.mark.parametrize(
+    ("tags", "bump", "prerelease"),
+    [
+        (["v1.2.3", "v1.3.0-rc.1"], "patch", False),
+        (["v1.3.0", "v1.4.0-rc.1"], "patch", True),
+    ],
+)
+def test_next_version_refuses_what_checked_version_would_refuse(tags, bump, prerelease):
+    with pytest.raises(ValueError, match="older than the release"):
+        next_version(tags, [], bump, prerelease, "semver", TODAY)
+
+
+def test_next_version_is_accepted_by_checked_version():
+    tags = ["v1.2.3", "v1.3.0-rc.1"]
+    proposed = next_version(tags, [], "minor", False, "semver", TODAY)
+    assert checked_version(tags, proposed.semver) == proposed
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ([], ""),
+        (["v1.3.0-rc.1", "junk"], ""),
+        (["v1.2.3", "v1.10.0", "v1.9.9", "v2.0.0-rc.1", "v01.20.0", "vfoo"], "v1.10.0"),
+    ],
+)
+def test_last_stable_tag(tags, expected):
+    assert last_stable_tag(tags) == expected
+
+
 def _git(repo, *args):
     subprocess.run(
         ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
          "-c", "tag.gpgsign=false", *args],
-        cwd=repo, check=True, capture_output=True,
+        cwd=repo, check=True, capture_output=True, timeout=60,
     )
 
 
@@ -165,7 +193,7 @@ def test_cli_writes_outputs(tmp_path):
     for runs in (1, 2):
         subprocess.run(
             [sys.executable, str(script), "--bump", "patch"],
-            cwd=repo, env=env, check=True, capture_output=True,
+            cwd=repo, env=env, check=True, capture_output=True, timeout=60,
         )
         assert out.read_text().splitlines() == lines * runs
 
@@ -179,7 +207,7 @@ def test_cli_calver_without_bump(tmp_path):
     env = {k: v for k, v in os.environ.items() if k != "GITHUB_OUTPUT"}
     result = subprocess.run(
         [sys.executable, str(script), "--scheme", "calver"],
-        cwd=repo, env=env, check=True, capture_output=True, text=True,
+        cwd=repo, env=env, check=True, capture_output=True, text=True, timeout=60,
     )
     assert "prerelease=false" in result.stdout.splitlines()
 
@@ -194,7 +222,7 @@ def test_cli_checks_a_given_version(tmp_path):
     env = {k: v for k, v in os.environ.items() if k != "GITHUB_OUTPUT"}
     result = subprocess.run(
         [sys.executable, str(script), "--version", "0.2.0-rc.1"],
-        cwd=repo, env=env, check=True, capture_output=True, text=True,
+        cwd=repo, env=env, check=True, capture_output=True, text=True, timeout=60,
     )
     assert result.stdout.splitlines() == [
         "tag=v0.2.0-rc.1",
@@ -204,7 +232,41 @@ def test_cli_checks_a_given_version(tmp_path):
         "prerelease=true",
     ]
     failed = subprocess.run(
-        [sys.executable, str(script), "--version", "0.0.9"], cwd=repo, env=env, capture_output=True, text=True
+        [sys.executable, str(script), "--version", "0.0.9"],
+        cwd=repo, env=env, capture_output=True, text=True, timeout=60,
     )
     assert failed.returncode == 1
     assert "older than the release v0.1.0" in failed.stderr
+
+
+def test_cli_refuses_an_empty_version(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "one")
+    script = Path(__file__).parent / "next_version.py"
+    failed = subprocess.run(
+        [sys.executable, str(script), "--version", ""], cwd=repo, capture_output=True, text=True, timeout=60,
+    )
+    assert failed.returncode == 1
+    assert "not a release version" in failed.stderr
+
+
+def test_cli_last_stable_is_reachable_from_head(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "one")
+    _git(repo, "tag", "v0.1.0")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "two")
+    _git(repo, "tag", "v0.2.0-rc.1")
+    _git(repo, "checkout", "-q", "-b", "side", "HEAD~1")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "side")
+    _git(repo, "tag", "v0.3.0")
+    _git(repo, "checkout", "-q", "main")
+    script = Path(__file__).parent / "next_version.py"
+    result = subprocess.run(
+        [sys.executable, str(script), "--last-stable"],
+        cwd=repo, check=True, capture_output=True, text=True, timeout=60,
+    )
+    assert result.stdout == "v0.1.0\n"

@@ -18,11 +18,16 @@ def _discord_length(text: str) -> int:
 
 
 def description(notes: str, url: str, limit: int) -> str:
-    """The notes in at most `limit` characters, cut after the last whole line that fits and linked to the full notes."""
+    """The notes in at most `limit` characters, cut after the last whole line that fits and linked to the full notes.
+
+    Raises ValueError when `limit` cannot hold that link.
+    """
     notes = notes.strip()
     if _discord_length(notes) <= limit:
         return notes
     more = f"\n\n[Full release notes]({url})"
+    if _discord_length(more.strip()) > limit:
+        raise ValueError(f"{limit} characters cannot hold the link to the full release notes")
     used = _discord_length(more)
     kept: list[str] = []
     for line in notes.splitlines():
@@ -43,7 +48,8 @@ def discord_message(name: str, version: str, url: str, colour: str, notes: str) 
     text = description(notes, url, TEXT_LIMIT - _discord_length(title))
     if text:
         parts.append({"type": TEXT_DISPLAY, "content": text})
-    parts.append({"type": ACTION_ROW, "components": [{"type": BUTTON, "style": LINK, "label": "Release notes", "url": url}]})
+    button = {"type": BUTTON, "style": LINK, "label": "Release notes", "url": url}
+    parts.append({"type": ACTION_ROW, "components": [button]})
     return {
         "flags": COMPONENTS_V2,
         "components": [{"type": CONTAINER, "accent_color": int(colour[1:], 16), "components": parts}],
