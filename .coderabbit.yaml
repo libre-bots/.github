@@ -83,14 +83,15 @@ reviews:
         Documentation is short, plain English for someone who runs or uses the project. Flag statements that no
         longer match the code or workflows in the same pull request, commands that would not work as written, and
         promotional language.
-    - path: ".github/workflows/release-{prepare,finish}.yml"
+    - path: ".github/workflows/{changelog-check,release-{prepare,finish,pull-request,announce}}.yml"
       instructions: >-
-        Reusable release workflows that other repositories call, pinned by commit. Inputs and outputs carry a
-        description that tells a caller how to use them. A caller must grant every permission any job requests, so
-        flag a new permission and name it as a change for every caller's release.yml. A re-run of a failed release
-        must not create a second version, publish twice or move the tags of a newer release. Images are tested by
-        digest and tagged from that digest, never rebuilt between test and publish. PyPI uploads stay in the
-        callers, because trusted publishing does not work inside a reusable workflow.
+        Reusable release and changelog workflows that other repositories call, pinned by commit. Inputs and outputs
+        carry a description that tells a caller how to use them. A caller must grant every permission any job requests,
+        so flag a new permission and name it as a change for every caller's release.yml. A re-run of a failed release
+        must not create a second version, publish twice or move the tags of a newer release. Images are tested by digest
+        and tagged from that digest, never rebuilt between test and publish. PyPI uploads stay in the callers, because
+        trusted publishing does not work inside a reusable workflow. The GitHub App key, the token made from it and the
+        Discord webhook URL never reach a log, an argument list or an error message.
     - path: "actions/**"
       instructions: >-
         Composite actions used by every repository. GitHub evaluates ${{ }} even inside the description of an
@@ -98,14 +99,14 @@ reviews:
         for any job, and an empty needs object, must fail.
     - path: "scripts/**/*.py"
       instructions: >-
-        next_version.py runs inside the shared workflows and invert_logos.py is run by hand after a logo changed,
-        both with the standard library only. pack_gif.py is run by hand and may import Pillow and NumPy, which its
-        header declares at exact versions. Those pins and the ones in the CI test command are moved by hand and
-        together, because a new Pillow or NumPy can change the packed bytes and the icons then have to be packed
-        again; test_pack_gif.py keeps them equal. The tests may import pytest, test_pack_gif.py also Pillow and NumPy,
-        and test_brand_files.py also Pillow. Flag any other third-party import. Every behaviour change comes with a
-        test in scripts/test_*.py, for the version helper including malformed tags and re-runs on a commit that is
-        already tagged.
+        next_version.py, changelog.py, check_fragments.py and announcement.py run inside the shared workflows and
+        invert_logos.py is run by hand after a logo changed, all with the standard library only. pack_gif.py is run by
+        hand and may import Pillow and NumPy, which its header declares at exact versions. Those pins and the ones in
+        the CI test command are moved by hand and together, because a new Pillow or NumPy can change the packed bytes
+        and the icons then have to be packed again; test_pack_gif.py keeps them equal. The tests may import pytest,
+        test_pack_gif.py also Pillow and NumPy, and test_brand_files.py also Pillow. Flag any other third-party import.
+        Every behaviour change comes with a test in scripts/test_*.py, for the version helper including malformed tags
+        and re-runs on a commit that is already tagged.
     - path: "renovate/**"
       instructions: >-
         The Renovate preset every repository reads from main, so a change applies everywhere at once. Automerge

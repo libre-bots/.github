@@ -51,10 +51,15 @@ jobs:
       - name: Run the tests
         run: mise exec -- uv run --python 3.12 --with pytest==9.2.0 --with pillow==13.0.0 --with numpy==2.5.5 pytest scripts
 
+  changelog:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/changelog-check.yml # zizmor: ignore[self-repository]
+
   ci-done:
     name: CI Done
     if: ${{ always() }}
-    needs: [lint, scripts]
+    needs: [lint, scripts, changelog]
     runs-on: ubuntu-latest
     permissions:
       contents: read

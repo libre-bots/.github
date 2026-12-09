@@ -1,0 +1,60 @@
+name: Changelog check
+
+on:
+  workflow_call: {}
+
+permissions: {}
+
+jobs:
+  fragment:
+    name: Changelog fragment
+    if: >-
+      ${{ github.event_name == 'pull_request'
+      && github.event.pull_request.user.login != 'renovate[bot]'
+      && !(github.event.pull_request.user.type == 'Bot'
+      && startsWith(github.event.pull_request.head.ref, 'release/v')
+      && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Require the shared workflow source
+        env:
+          WORKFLOW_REPOSITORY: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          WORKFLOW_SHA: ${{ fromJSON(toJSON(job)).workflow_sha }}
+        run: |
+          if [ -z "$WORKFLOW_REPOSITORY" ] || [ -z "$WORKFLOW_SHA" ]; then
+            echo "::error::The job context has no workflow_repository or workflow_sha, so the shared scripts cannot be checked out."
+            exit 1
+          fi
+
+      - name: Check out the shared scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # actionlint 1.7.12 does not know these job properties yet.
+          repository: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          path: .shared
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          python-version: "3.12"
+          version: "0.13.13"
+          enable-cache: false
+
+      - name: Check the fragment
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          # HEAD is the test merge, so its first parent is the base branch.
+          git diff --name-only --no-renames --diff-filter=A HEAD^1 HEAD -- changes/ \
+            | uv run --no-project python .shared/scripts/check_fragments.py --pull-request "$PULL_REQUEST"
