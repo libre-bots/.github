@@ -12,24 +12,40 @@ on:
         description: Create a release candidate.
         type: boolean
         default: false
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
 
-concurrency: release
+concurrency:
+  group: release-${{ github.event_name }}
+  queue: max
 
 permissions: {}
 
 jobs:
+  pull-request:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-pull-request.yml # zizmor: ignore[self-repository]
+    with:
+      bump: ${{ inputs.bump }}
+      prerelease: ${{ inputs.prerelease }}
+      app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+    secrets:
+      app-key: ${{ secrets.RELEASE_APP_KEY }}
+
   prepare:
+    if: ${{ github.event_name == 'push' }}
     permissions:
       contents: write
       checks: read
       packages: write
     uses: ./.github/workflows/release-prepare.yml # zizmor: ignore[self-repository]
-    with:
-      bump: ${{ inputs.bump }}
-      prerelease: ${{ inputs.prerelease }}
 
   finish:
     needs: prepare
+    if: ${{ needs.prepare.outputs.release == 'true' }}
     permissions:
       contents: write
       packages: write
@@ -40,6 +56,6 @@ jobs:
       tag: ${{ needs.prepare.outputs.tag }}
       version: ${{ needs.prepare.outputs.version }}
       python-version: ${{ needs.prepare.outputs.python-version }}
-      previous-tag: ${{ needs.prepare.outputs.previous-tag }}
       prerelease: ${{ needs.prepare.outputs.prerelease }}
       images: ${{ needs.prepare.outputs.images }}
+      notes: ${{ needs.prepare.outputs.notes }}

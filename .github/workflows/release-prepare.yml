@@ -3,18 +3,6 @@ name: Release prepare
 on:
   workflow_call:
     inputs:
-      bump:
-        description: Version bump, one of patch, minor or major; required for the semver scheme and ignored for calver.
-        type: string
-        default: ""
-      prerelease:
-        description: Whether to create a release candidate; the calver scheme has none and rejects it.
-        type: boolean
-        required: true
-      scheme:
-        description: Version scheme, semver or calver.
-        type: string
-        default: semver
       python-projects:
         description: Python packages to build, one path:import.name per line, for example clients/python:librebots.hub.
         type: string
@@ -23,22 +11,29 @@ on:
         description: Container images to build, a JSON list of objects with name, context and an optional file; context and file are relative to the repository root.
         type: string
         default: "[]"
+      ci-timeout:
+        description: How long to wait for the CI Done check of the released commit to finish, in whole minutes from 1 to 9999.
+        type: number
+        default: 60
     outputs:
+      release:
+        description: true when the push added a new version section to CHANGELOG.md, so the run releases that version; when false, every other output is empty and nothing ran.
+        value: ${{ jobs.version.outputs.release }}
       tag:
         description: Git tag that was created for the release.
-        value: ${{ jobs.preflight.outputs.tag }}
+        value: ${{ jobs.version.outputs.tag }}
       version:
         description: Release version without the leading v.
-        value: ${{ jobs.preflight.outputs.version }}
+        value: ${{ jobs.version.outputs.version }}
       python-version:
         description: Release version in the form Python packages use.
-        value: ${{ jobs.preflight.outputs.python-version }}
-      previous-tag:
-        description: Tag of the previous release, empty when there is none.
-        value: ${{ jobs.preflight.outputs.previous-tag }}
+        value: ${{ jobs.version.outputs.python-version }}
       prerelease:
         description: true when the release is a release candidate.
-        value: ${{ jobs.preflight.outputs.prerelease }}
+        value: ${{ jobs.version.outputs.prerelease }}
+      notes:
+        description: The version's section of CHANGELOG.md, the release notes.
+        value: ${{ jobs.version.outputs.notes }}
       images:
         description: JSON object mapping each image name to the digest that was pushed.
         value: ${{ jobs.images-collect.outputs.images }}
@@ -46,39 +41,25 @@ on:
 permissions: {}
 
 jobs:
-  preflight:
+  version:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      checks: read
     outputs:
+      release: ${{ steps.changelog.outputs.release }}
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
       python-version: ${{ steps.version.outputs.python-version }}
-      previous-tag: ${{ steps.version.outputs.previous-tag }}
       prerelease: ${{ steps.version.outputs.prerelease }}
-      projects: ${{ steps.projects.outputs.projects }}
-      images: ${{ steps.images.outputs.images }}
+      notes: ${{ steps.changelog.outputs.notes }}
     steps:
-      - name: Require the main branch
+      - name: Require a push to the main branch
         env:
+          EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
         run: |
-          if [ "$REF" != "refs/heads/main" ]; then
-            echo "::error::Releases run only on refs/heads/main, not on $REF."
-            exit 1
-          fi
-
-      - name: Require a green CI Done
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-        run: |
-          state=$(gh api "repos/$REPO/commits/$SHA/check-runs?check_name=CI%20Done&app_id=15368" \
-            --jq '.check_runs | max_by(.id) | if . == null then "missing" else "\(.status) \(.conclusion)" end')
-          if [ "$state" != "completed success" ]; then
-            echo "::error::The check run CI Done on $SHA is not green (state: $state)."
+          if [ "$EVENT" != "push" ] || [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Releases run only on a push to refs/heads/main, not on $EVENT to $REF."
             exit 1
           fi
 
@@ -115,19 +96,96 @@ jobs:
           version: "0.13.13"
           enable-cache: false
 
-      - name: Compute the version
-        id: version
+      - name: Find a new version section
+        id: changelog
         env:
-          BUMP: ${{ inputs.bump }}
-          PRERELEASE: ${{ inputs.prerelease }}
-          SCHEME: ${{ inputs.scheme }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
         run: |
-          args=(--bump "$BUMP" --scheme "$SCHEME")
-          if [ "$PRERELEASE" = "true" ]; then
-            args+=(--prerelease)
+          changelog=(uv run --no-project python .shared/scripts/changelog.py)
+          current=""
+          if [ -f CHANGELOG.md ]; then
+            current=$("${changelog[@]}" top-version CHANGELOG.md)
           fi
-          uv run --no-project python .shared/scripts/next_version.py "${args[@]}"
+          previous=""
+          if git cat-file -e "$BEFORE:CHANGELOG.md" 2> /dev/null; then
+            git show "$BEFORE:CHANGELOG.md" > "$RUNNER_TEMP/before.md"
+            previous=$("${changelog[@]}" top-version "$RUNNER_TEMP/before.md")
+            # Removing or reverting the newest section uncovers an older one, which is no new release.
+            if [ -n "$current" ] && "${changelog[@]}" section --version "$current" "$RUNNER_TEMP/before.md" > /dev/null 2>&1; then
+              current=""
+            fi
+          fi
+          # Reverting a final release uncovers the sections of its candidates, which it had dropped.
+          if [ -n "$current" ] && tagged=$(git rev-parse -q --verify "refs/tags/v$current^{commit}") && [ "$tagged" != "$SHA" ]; then
+            echo "$current was released from $tagged already."
+            current=""
+          fi
+          if [ -z "$current" ]; then
+            echo "The push adds no new version section to CHANGELOG.md, so there is nothing to release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "CHANGELOG.md has a new section for $current."
+          "${changelog[@]}" section --version "$current" CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          delimiter="notes-$(openssl rand -hex 16)"
+          {
+            echo "release=true"
+            echo "version=$current"
+            echo "previous=$previous"
+            echo "notes<<$delimiter"
+            cat "$RUNNER_TEMP/notes.md"
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
 
+      - name: Check the version
+        id: version
+        if: ${{ steps.changelog.outputs.release == 'true' }}
+        env:
+          VERSION: ${{ steps.changelog.outputs.version }}
+          PREVIOUS: ${{ steps.changelog.outputs.previous }}
+        run: uv run --no-project python .shared/scripts/next_version.py --version "$VERSION" --newer-than "$PREVIOUS"
+
+      - name: Require every fragment in the release
+        if: ${{ steps.version.outputs.prerelease == 'false' }}
+        env:
+          VERSION: ${{ steps.changelog.outputs.version }}
+        run: |
+          leftover=$(git ls-files -- 'changes/*.breaking.md' 'changes/*.feature.md' 'changes/*.fix.md' 'changes/*.internal.md')
+          if [ -n "$leftover" ]; then
+            echo "::error::The section of $VERSION leaves out ${leftover//$'\n'/, }, which reached main after its release pull request was made; revert that pull request and run the release again."
+            exit 1
+          fi
+
+      - name: Require every dependency update in the release
+        if: ${{ steps.version.outputs.prerelease == 'false' }}
+        env:
+          VERSION: ${{ steps.changelog.outputs.version }}
+        run: |
+          # HEAD^ is main before the merge; from HEAD, a re-run would count from this version's own tag.
+          since=$(uv run --no-project python .shared/scripts/next_version.py --last-stable HEAD^)
+          if [ -n "$since" ]; then
+            range="$since..HEAD^"
+          else
+            range=HEAD^
+          fi
+          updates=$(git log --format=%an "$range" | grep -cxF 'renovate[bot]' || true)
+          listed=$(uv run --no-project python .shared/scripts/changelog.py dependency-updates --version "$VERSION" CHANGELOG.md)
+          if [ "$listed" != "$updates" ]; then
+            echo "::error::The dependency line of $VERSION counts $listed, but main had $updates when its release pull request was merged; revert that pull request and run the release again."
+            exit 1
+          fi
+
+  preflight:
+    needs: version
+    if: ${{ needs.version.outputs.release == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      checks: read
+    outputs:
+      projects: ${{ steps.projects.outputs.projects }}
+      images: ${{ steps.images.outputs.images }}
+    steps:
       - name: Build the Python matrix
         id: projects
         env:
@@ -161,8 +219,52 @@ jobs:
           fi
           echo "images=$images" >> "$GITHUB_OUTPUT"
 
+      - name: Wait for a green CI Done
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          TIMEOUT: ${{ inputs.ci-timeout }}
+        run: |
+          if ! [[ "$TIMEOUT" =~ ^[1-9][0-9]{0,3}$ ]]; then
+            echo "::error::ci-timeout must be a whole number of minutes from 1 to 9999, not '$TIMEOUT'."
+            exit 1
+          fi
+          deadline=$(( $(date +%s) + TIMEOUT * 60 ))
+          state="not read yet"
+          while true; do
+            left=$(( deadline - $(date +%s) ))
+            if [ "$left" -le 0 ]; then
+              echo "::error::The check run CI Done on $SHA did not finish within $TIMEOUT minutes (state: $state)."
+              exit 1
+            fi
+            if ! state=$(timeout "$(( left < 60 ? left : 60 ))" gh api "repos/$REPO/commits/$SHA/check-runs?check_name=CI%20Done&app_id=15368" \
+              --jq '.check_runs | max_by(.id) | if . == null then "missing" else "\(.status) \(.conclusion)" end'); then
+              echo "::warning::Reading the check run CI Done on $SHA failed or did not answer within a minute."
+              state="unreadable"
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::The check run CI Done on $SHA did not finish within $TIMEOUT minutes (state: $state)."
+              exit 1
+            fi
+            case "$state" in
+              "completed success")
+                echo "CI Done on $SHA is green."
+                break
+                ;;
+              completed*)
+                echo "::error::The check run CI Done on $SHA is not green (state: $state)."
+                exit 1
+                ;;
+            esac
+            left=$(( deadline - $(date +%s) ))
+            pause=$(( left < 30 ? left : 30 ))
+            echo "CI Done on $SHA is $state; checking again in $pause seconds."
+            sleep "$pause"
+          done
+
   python:
-    needs: preflight
+    needs: [version, preflight]
     if: ${{ needs.preflight.outputs.projects != '[]' }}
     runs-on: ubuntu-latest
     permissions:
@@ -187,7 +289,7 @@ jobs:
       - name: Set the version and build
         working-directory: ${{ matrix.project.path }}
         env:
-          PYTHON_VERSION: ${{ needs.preflight.outputs.python-version }}
+          PYTHON_VERSION: ${{ needs.version.outputs.python-version }}
           OUT_DIR: ${{ github.workspace }}/dist/${{ matrix.project.index }}
         run: |
           uv version "$PYTHON_VERSION" --frozen
@@ -245,7 +347,7 @@ jobs:
           overwrite: true
 
   images:
-    needs: preflight
+    needs: [version, preflight]
     if: ${{ needs.preflight.outputs.images != '[]' }}
     runs-on: ubuntu-latest
     permissions:
@@ -280,7 +382,7 @@ jobs:
         id: existing
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.image.name }}
-          VERSION: ${{ needs.preflight.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
           SOURCE: ${{ github.server_url }}/${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
@@ -312,18 +414,18 @@ jobs:
           context: ${{ matrix.image.context }}
           file: ${{ matrix.image.file }}
           platforms: linux/amd64,linux/arm64
-          build-args: VERSION=${{ needs.preflight.outputs.version }}
+          build-args: VERSION=${{ needs.version.outputs.version }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=${{ needs.preflight.outputs.version }}
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
           outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/${{ matrix.image.name }},push-by-digest=true,name-canonical=true,push=true
 
       - name: Check the reported version
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.image.name }}
           DIGEST: ${{ steps.existing.outputs.digest || steps.build.outputs.digest }}
-          VERSION: ${{ needs.preflight.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           for platform in linux/amd64 linux/arm64; do
             reported=$(docker run --rm --platform "$platform" "$IMAGE@$DIGEST" version)
@@ -383,7 +485,7 @@ jobs:
           echo "images=$images" >> "$GITHUB_OUTPUT"
 
   tag:
-    needs: [preflight, python, python-dist, images, images-collect]
+    needs: [version, preflight, python, python-dist, images, images-collect]
     if: >-
       ${{ !cancelled() && needs.preflight.result == 'success'
       && contains(fromJSON('["success", "skipped"]'), needs.python.result)
@@ -399,7 +501,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
-          TAG: ${{ needs.preflight.outputs.tag }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
           if gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA" > /dev/null; then
             echo "Created $TAG on $SHA."

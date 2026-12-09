@@ -15,10 +15,6 @@ on:
         description: Release version in the form Python packages use.
         type: string
         required: true
-      previous-tag:
-        description: Tag of the previous release, empty when there is none.
-        type: string
-        default: ""
       prerelease:
         description: The string true for a release candidate, otherwise false.
         type: string
@@ -31,6 +27,10 @@ on:
         description: Names of the Python distributions that were published to PyPI, one per line.
         type: string
         default: ""
+      notes:
+        description: The version's section of CHANGELOG.md, as release-prepare outputs it; the release notes start with it.
+        type: string
+        required: true
 
 permissions: {}
 
@@ -61,6 +61,15 @@ jobs:
           esac
           if [ "$PRERELEASE" != "$expected" ]; then
             echo "::error::prerelease is '$PRERELEASE' but version '$VERSION' implies '$expected'."
+            exit 1
+          fi
+
+      - name: Require the release notes
+        env:
+          NOTES: ${{ inputs.notes }}
+        run: |
+          if ! grep -q '[^[:space:]]' <<< "$NOTES"; then
+            echo "::error::notes is empty; pass the notes output of release-prepare."
             exit 1
           fi
 
@@ -153,30 +162,23 @@ jobs:
     steps:
       - name: Write the release notes
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
-          TAG: ${{ inputs.tag }}
-          PREVIOUS_TAG: ${{ inputs.previous-tag }}
+          NOTES: ${{ inputs.notes }}
           VERSION: ${{ inputs.version }}
           PYTHON_VERSION: ${{ inputs.python-version }}
           IMAGES: ${{ inputs.images }}
           DISTRIBUTIONS: ${{ inputs.python-distributions }}
         run: |
-          args=(-f "tag_name=$TAG")
-          if [ -n "$PREVIOUS_TAG" ]; then
-            args+=(-f "previous_tag_name=$PREVIOUS_TAG")
-          fi
-          gh api -X POST "repos/$REPO/releases/generate-notes" "${args[@]}" --jq .body > notes.md
+          printf '%s\n' "$NOTES" > notes.md
 
           {
             if jq -e 'length > 0' <<< "$IMAGES" > /dev/null; then
-              printf '\n## Images\n\n'
+              printf '\n### Images\n\n'
               jq -r --arg owner "$OWNER" --arg version "$VERSION" \
                 'to_entries[] | "- `ghcr.io/\($owner)/\(.key):\($version)@\(.value)`"' <<< "$IMAGES"
             fi
-            if printf '%s\n' "$DISTRIBUTIONS" | grep -q '[^[:space:]]'; then
-              printf '\n## Python packages\n\n'
+            if grep -q '[^[:space:]]' <<< "$DISTRIBUTIONS"; then
+              printf '\n### Python packages\n\n'
               printf '%s\n' "$DISTRIBUTIONS" | while read -r dist; do
                 [ -n "$dist" ] || continue
                 printf -- "- \`pip install %s==%s\`\n" "$dist" "$PYTHON_VERSION"
