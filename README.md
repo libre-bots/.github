@@ -155,9 +155,8 @@ holds these, visible to every repository that releases:
 
 ### Moving a repository to the release pull request
 
-A repository's release workflow fails once its pins pass v0.2.0 and it has not moved yet, so Renovate leaves that
-update for approval in the repository's Dependency Dashboard instead of merging it. Raise the pins by hand in the pull
-request that moves a repository, and in that pull request:
+A repository on the release workflows of v0.2.0 or older moves in one pull request that raises the pins by hand,
+since the newer workflows take other inputs. In that pull request:
 
 1. Add `towncrier.toml` and `CHANGELOG.md` as above, add the fragment check to CI and to `CI Done`'s `needs`, and
    delete `.github/release.yml`: the release notes come from `CHANGELOG.md`, no longer from GitHub's generated notes.
