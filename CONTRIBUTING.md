@@ -4,8 +4,8 @@ Thanks for helping. This guide is for every Libre Bots repository that has no co
 
 ## Pull requests
 
-- Each repository's README says how to set it up and run its checks. Most use [mise](https://mise.jdx.dev): run
-  `mise install`, then `make lint` and `make test` before you push.
+- Each repository's README says how to set it up and which checks to run before you push. Most use
+  [mise](https://mise.jdx.dev) for their tools, so start with `mise install`.
 - Keep a pull request to one change, and add tests for the behaviour you change.
 - Title the pull request with a plain imperative sentence in sentence case, such as "Add tiers to the starboard": no
   prefix like `feat:`, no issue number and no full stop. In the description, say in two or three sentences what

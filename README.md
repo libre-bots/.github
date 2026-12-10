@@ -271,6 +271,16 @@ jobs:
       discord-webhook: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
 ```
 
+## Checks
+
+The tools come from `mise.toml` (`mise install`). Before you push, run what CI runs:
+
+```sh
+mise exec -- actionlint
+mise exec -- zizmor .github/workflows actions
+mise exec -- uv run --python 3.12 --with pytest==9.2.0 --with pillow==13.0.0 --with numpy==2.5.5 pytest scripts
+```
+
 ## Versions
 
 The tags of this repository version the workflows and the action. Renovate reads the preset from `main` and the
