@@ -33,14 +33,6 @@
       "platformAutomerge": true
     },
     {
-      "description": "The release workflows past v0.2 take other inputs, so each repository's own move raises these pins. Drop this rule once kit, hub, starboard and tools have moved.",
-      "matchManagers": ["github-actions"],
-      "matchPackageNames": ["libre-bots/.github"],
-      "matchCurrentValue": "/^v0\\.[12]\\./",
-      "dependencyDashboardApproval": true,
-      "automerge": false
-    },
-    {
       "description": "Keep .python-version at the lowest supported Python, the version releases build and test with.",
       "matchManagers": ["pyenv"],
       "enabled": false
