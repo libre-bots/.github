@@ -8,6 +8,7 @@ and the CI, release and Renovate set-up.
 | Path | What it is |
 |---|---|
 | `profile/README.md` | The front page of the organization on GitHub. |
+| `CONTRIBUTING.md` | How to open a pull request and write its changelog fragment, shown by GitHub for every repository of the organization that has no guide of its own. |
 | `brand/` | Logos, banners, the animated icons and the emojis of the bots' panels, one folder per bot. See [brand/README.md](brand/README.md). |
 | `.github/workflows/changelog-check.yml` | Reusable workflow for CI: fails a pull request that adds no valid changelog fragment. |
 | `.github/workflows/release-pull-request.yml` | Reusable workflow: works out the next version, writes its section of `CHANGELOG.md` and opens the release pull request. |
@@ -16,7 +17,7 @@ and the CI, release and Renovate set-up.
 | `.github/workflows/release-announce.yml` | Reusable workflow: announces a release on Discord. |
 | `actions/ci-done/` | Action for the last job of a CI workflow. It passes only when every job in its `needs` succeeded or was skipped. |
 | `renovate/default.json` | The Renovate preset of every repository. |
-| `scripts/` | The version, changelog, fragment and announcement helpers the workflows run, the helper that writes the test logos and the GIF packer for the animated icons, with their tests. |
+| `scripts/` | The version, changelog, fragment and announcement helpers the workflows run, the changelog template, the helper that writes the test logos and the GIF packer for the animated icons, with their tests. |
 
 ## Using the shared parts
 
@@ -65,11 +66,13 @@ Renovate, in a repository's `renovate.json`:
 
 ## Releasing a repository
 
-**Fragments.** Every pull request adds one file to `changes/`, named `<pull request number>.<type>.md`, with one or
-two sentences for users. The types are `feature` (listed under "New"), `fix` ("Fixed"), `breaking` ("Breaking
-changes", listed first) and `internal` (checked, never listed). The fragment check fails a pull request without one,
-except Renovate's and the release pull requests. Renovate's updates are counted instead, in a line at the end of
-each release's section.
+**Fragments.** Every pull request adds one file to `changes/`, named `<pull request number>.<type>.md`, with one
+short line written as [CONTRIBUTING.md](CONTRIBUTING.md#changelog-fragments) describes. The types, in the order the
+changelog lists them: `breaking` (under "Breaking Changes"), `deprecation` ("Deprecation"), `feature` ("Features"),
+`optimization` ("Optimizations"), `bugfix` ("Bugfixes") and `documentation` ("Documentation Improvements"), and
+`internal`, which is checked but never listed. The fragment check fails a pull request without one, except Renovate's
+and the release pull requests. Renovate's updates are counted instead, in a line at the end of each release's
+section.
 
 **The release button.** Run the workflow "release" from the repository's Actions tab on `main`, pick `patch`, `minor`
 or `major`, and tick the box for a release candidate. It opens the pull request "Release <version>" from the branch
@@ -92,23 +95,15 @@ filename = "CHANGELOG.md"
 start_string = "<!-- towncrier release notes start -->\n"
 title_format = "## {version} ({project_date})"
 issue_format = "[#{issue}](https://github.com/libre-bots/<repository>/pull/{issue})"
-
 # Fragments of the type internal are checked but never listed; the release pull request deletes them.
-
-[[tool.towncrier.type]]
-directory = "breaking"
-name = "Breaking changes"
-showcontent = true
-
-[[tool.towncrier.type]]
-directory = "feature"
-name = "New"
-showcontent = true
-
-[[tool.towncrier.type]]
-directory = "fix"
-name = "Fixed"
-showcontent = true
+type = [
+    { name = "Breaking Changes", directory = "breaking", showcontent = true },
+    { name = "Deprecation", directory = "deprecation", showcontent = true },
+    { name = "Features", directory = "feature", showcontent = true },
+    { name = "Optimizations", directory = "optimization", showcontent = true },
+    { name = "Bugfixes", directory = "bugfix", showcontent = true },
+    { name = "Documentation Improvements", directory = "documentation", showcontent = true },
+]
 ```
 
 and a `CHANGELOG.md` that starts with:
@@ -119,7 +114,33 @@ and a `CHANGELOG.md` that starts with:
 <!-- towncrier release notes start -->
 ```
 
-To see the next section before releasing, run `uvx towncrier build --draft --version next`.
+`towncrier.toml` names no template, and the release pull request refuses one that does: it writes the section with
+[`scripts/changelog-template.md`](scripts/changelog-template.md) from the commit its workflow is pinned to, so every
+repository gets the same format without a copy of the template. A section looks like this, with a `---` line before
+the next version:
+
+```markdown
+## 1.3.0 (2026-12-09)
+
+### Features
+
+- Add tiers that change a post's emoji and colour ([#12](https://github.com/libre-bots/starboard/pull/12))
+- Add the post page to the settings panel:
+  - Choose between copies and Discord forwards
+  - Name the author by nickname, display name or username ([#9](https://github.com/libre-bots/starboard/pull/9))
+
+### Bugfixes
+
+- Keep a post's colour when its board is renamed ([#14](https://github.com/libre-bots/starboard/pull/14))
+
+2 dependency updates.
+
+---
+## 1.2.0 (2026-11-20)
+```
+
+To see the next section before releasing, run `uvx towncrier build --draft --version next`. It uses towncrier's own
+template, which leaves out the `---` line and puts the link of a fragment with a list on a line of its own.
 
 **The app and the secrets.** The release pull request is pushed and opened by a GitHub App, so CI and review run on
 it, which they would not for a pull request opened with `GITHUB_TOKEN`. The app needs the repository permissions
@@ -248,6 +269,16 @@ jobs:
       notes: ${{ needs.prepare.outputs.notes }}
     secrets:
       discord-webhook: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+```
+
+## Checks
+
+The tools come from `mise.toml` (`mise install`). Before you push, run what CI runs:
+
+```sh
+mise exec -- actionlint
+mise exec -- zizmor .github/workflows actions
+mise exec -- uv run --python 3.12 --with pytest==9.2.0 --with pillow==13.0.0 --with numpy==2.5.5 pytest scripts
 ```
 
 ## Versions

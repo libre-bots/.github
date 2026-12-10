@@ -8,7 +8,9 @@ from collections.abc import Iterable
 from pathlib import Path
 
 FRAGMENT = re.compile(r"changes/([1-9][0-9]*)\.([a-z]+)\.md")
-TYPES = ("feature", "fix", "breaking", "internal")
+TYPES = ("breaking", "deprecation", "feature", "optimization", "bugfix", "documentation", "internal")
+TYPE_LIST = f"{', '.join(TYPES[:-1])} or {TYPES[-1]}"
+GUIDE = "https://github.com/libre-bots/.github/blob/main/CONTRIBUTING.md#changelog-fragments"
 
 
 def fragment_problems(pull_request: int, added: Iterable[str], root: Path) -> tuple[list[str], list[str]]:
@@ -26,17 +28,17 @@ def fragment_problems(pull_request: int, added: Iterable[str], root: Path) -> tu
         if match is None:
             errors.append(f"{path} is not named changes/<pull request number>.<type>.md.")
         elif match[2] not in TYPES:
-            errors.append(f"{path} has the unknown type {match[2]}; use feature, fix, breaking or internal.")
+            errors.append(f"{path} has the unknown type {match[2]}; use {TYPE_LIST}.")
         elif int(match[1]) != pull_request:
             warnings.append(f"{path} names pull request {match[1]}, but this is pull request {pull_request}.")
         elif not (root / path).read_text(encoding="utf-8").strip():
-            errors.append(f"{path} is empty; write one or two sentences for users.")
+            errors.append(f"{path} is empty; say in one short line what changed, see {GUIDE}.")
         else:
             valid += 1
     if not valid:
         errors.append(
-            f"Add a changelog fragment changes/{pull_request}.<type>.md, with the type feature, fix, breaking or "
-            "internal, that says in one or two sentences what changes for users."
+            f"Add a changelog fragment changes/{pull_request}.<type>.md, with the type {TYPE_LIST}, that says in "
+            f"one short line what changed; see {GUIDE}."
         )
     return errors, warnings
 

@@ -107,6 +107,13 @@ reviews:
         test_pack_gif.py also Pillow and NumPy, and test_brand_files.py also Pillow. Flag any other third-party import.
         Every behaviour change comes with a test in scripts/test_*.py, for the version helper including malformed tags
         and re-runs on a commit that is already tagged.
+    - path: "changes/**"
+      instructions: >-
+        Changelog fragments, written as the section "Changelog fragments" of CONTRIBUTING.md describes. Flag a type
+        that does not fit the change; a fragment longer than one short line, unless it is a short head line ending in
+        a colon followed by a "- " list; a line that is neither imperative nor says what something "is now"; a full
+        stop at the end; a reason that is obvious or longer than a short clause; identifiers, commands, settings,
+        environment variables or workflow inputs without backticks; and any link, "this PR" or emoji.
     - path: "renovate/**"
       instructions: >-
         The Renovate preset every repository reads from main, so a change applies everywhere at once. Automerge
