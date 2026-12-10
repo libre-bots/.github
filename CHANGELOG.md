@@ -2,6 +2,18 @@
 
 <!-- towncrier release notes start -->
 
+## 0.4.0 (2026-12-10)
+
+### Breaking Changes
+
+- Rename the fragment type `fix` to `bugfix` and add `deprecation`, `optimization` and `documentation`:
+  - `towncrier.toml` has to list the new types and name no template, as the release pull request writes each section with the shared one
+  - Each version's section of `CHANGELOG.md` ends with a `---` line
+  - `CONTRIBUTING.md` describes how to write a fragment ([#34](https://github.com/libre-bots/.github/pull/34))
+
+No dependency updates.
+
+---
 ## 0.3.0 (2026-12-09)
 
 ### Breaking Changes
