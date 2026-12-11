@@ -93,7 +93,7 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
-          version: "0.13.13"
+          version: "0.13.14"
           enable-cache: false
 
       - name: Find a new version section
@@ -284,7 +284,7 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
-          version: "0.13.13"
+          version: "0.13.14"
           enable-cache: false
 
       - name: Set the version and build
